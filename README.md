@@ -146,6 +146,8 @@ En logg som inte går att läsa (fel roll, saknad licens) skrivs ut och hoppas �
 
 En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, och med `-audit` även vem som gjorde vad och när. Den sparas bara lokalt, `.gitignore` stoppar `snapshot*.json`, och webbsidan nås bara från den egna datorn.
 
+Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicyn: [idrisaltun.com/whyaccess/integritet](https://idrisaltun.com/whyaccess/integritet/) ([in English](https://idrisaltun.com/whyaccess/privacy/)).
+
 ## Kända begränsningar
 
 - Graph berättar inte **vem** som delade en fil eller **när**; det kommer från granskningsloggen med `-audit`, och bara så långt bakåt som loggen sparar. Det som är äldre visas utan vem och när.
