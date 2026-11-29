@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/Idris1980/whyaccess/internal/snapshot"
 )
@@ -142,5 +143,23 @@ func TestGrantPlacement(t *testing.T) {
 	data, _ := json.Marshal(b.s)
 	if _, err := snapshot.Parse(data); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCreated(t *testing.T) {
+	users := map[string]string{"u-anna": "u-anna"}
+	on := time.Date(2026, 11, 29, 11, 40, 0, 0, time.UTC)
+
+	var g snapshot.Grant
+	created(&g, "U-ANNA", &on, users)
+	if g.GrantedBy != "u-anna" || g.GrantedAt == nil || !g.GrantedAt.Equal(on) {
+		t.Errorf("person: %+v", g)
+	}
+
+	// Skapad av något som inte är en person (t.ex. PIM): bara tiden.
+	var p snapshot.Grant
+	created(&p, "0f7e5b1c-1111-2222-3333-444455556666", &on, users)
+	if p.GrantedBy != "" || p.GrantedByName != "" || p.GrantedAt == nil {
+		t.Errorf("program: %+v", p)
 	}
 }

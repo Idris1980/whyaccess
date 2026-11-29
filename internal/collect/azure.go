@@ -79,6 +79,10 @@ type armAssignment struct {
 		RoleDefinitionID string `json:"roleDefinitionId"`
 		PrincipalID      string `json:"principalId"`
 		PrincipalType    string `json:"principalType"`
+		// Vem som skapade tilldelningen och när. Azure sparar det på själva
+		// tilldelningen, så det finns även när aktivitetsloggen är för kort.
+		CreatedBy string     `json:"createdBy"`
+		CreatedOn *time.Time `json:"createdOn"`
 	} `json:"properties"`
 }
 
@@ -108,6 +112,7 @@ type azBuilder struct {
 	placed      map[string]grantRef
 	assignments map[string]grantRef
 	upn         map[string]string // upn (gemener) → användarens id
+	users       map[string]string // användarens id (gemener) → id
 	audit       bool
 	// skipped räknar huvudmän som inte kan vara personer här, per sort.
 	skipped map[string]int
@@ -120,7 +125,7 @@ func Azure(ctx context.Context, cred azcore.TokenCredential, s *snapshot.Snapsho
 	b := &azBuilder{
 		s: s, a: newARM(cred), log: log,
 		idx: map[string]int{}, who: map[string]string{}, roles: map[string]azRole{},
-		placed: map[string]grantRef{}, assignments: map[string]grantRef{}, upn: map[string]string{},
+		placed: map[string]grantRef{}, assignments: map[string]grantRef{}, upn: map[string]string{}, users: map[string]string{},
 		skipped: map[string]int{}, audit: opts.Audit,
 	}
 	for i, r := range s.Resources {
@@ -129,6 +134,7 @@ func Azure(ctx context.Context, cred azcore.TokenCredential, s *snapshot.Snapsho
 	for _, u := range s.Users {
 		b.who[strings.ToLower(u.ID)] = u.ID
 		b.upn[strings.ToLower(u.UPN)] = u.ID
+		b.users[strings.ToLower(u.ID)] = u.ID
 	}
 	for _, g := range s.Groups {
 		if g.Kind != snapshot.KindSharePoint {
@@ -359,6 +365,7 @@ func (b *azBuilder) grant(ctx context.Context, sub armSub, subID string, x armAs
 		return false
 	}
 	g := snapshot.Grant{Principal: who, Role: role.role, RoleName: role.name, Eligible: eligible}
+	created(&g, p.CreatedBy, p.CreatedOn, b.users)
 
 	// Hitta stället där rollen ska sitta.
 	var target string
@@ -431,6 +438,19 @@ func (b *azBuilder) activity(ctx context.Context, sub armSub, base string) {
 	fmt.Fprintf(b.log, "  %s: aktivitetsloggen gav vem och när för %d rolltilldelningar\n", sub.DisplayName, n)
 }
 
+// created fyller i vem som skapade tilldelningen och när, så som Azure
+// sparat det. Är skaparen inte en person (t.ex. PIM eller ett skript) blir
+// bara tiden kvar.
+func created(g *snapshot.Grant, by string, on *time.Time, users map[string]string) {
+	if on != nil && !on.IsZero() {
+		at := on.UTC()
+		g.GrantedAt = &at
+	}
+	if id, ok := users[strings.ToLower(by)]; ok {
+		g.GrantedBy = id
+	}
+}
+
 // applyActivity fyller i vem som skapade rolltilldelningarna. Den senaste
 // händelsen gäller.
 func applyActivity(s *snapshot.Snapshot, upn map[string]string, assignments map[string]grantRef, events []armEvent) int {
@@ -446,11 +466,10 @@ func applyActivity(s *snapshot.Snapshot, upn map[string]string, assignments map[
 			continue
 		}
 		g := &s.Resources[ref.res].Grants[ref.grant]
-		g.GrantedBy, g.GrantedByName = "", ""
 		switch id, ok := upn[strings.ToLower(e.Caller)]; {
 		case ok:
-			g.GrantedBy = id
-		case e.Caller != "":
+			g.GrantedBy, g.GrantedByName = id, ""
+		case e.Caller != "" && g.GrantedBy == "":
 			g.GrantedByName = "programmet " + e.Caller
 		}
 		at := e.EventTimestamp.UTC()

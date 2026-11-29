@@ -15,7 +15,7 @@ Förklarar i vanlig svenska **varför en person kommer åt en fil, mapp eller we
 
 *Bilden är från en riktig testmiljö; namnet på tenanten och domänen är maskerade.*
 
-**Status:** under utveckling. Provat mot en riktig Microsoft 365-miljö (Entra, SharePoint, synk från lokala AD, granskningsloggar i Entra och Purview). Azure-delen och delningslänkar är hittills provade mot testdata.
+**Status:** under utveckling. Provat mot en riktig miljö: Entra, SharePoint, synk från lokala AD, granskningsloggar i Entra och Purview, och roller och PIM i en Azure-prenumeration. Delningslänkar och hanteringsgrupper är hittills provade mot testdata.
 
 *In English: whyaccess explains, in plain Swedish, why a person can open a file, folder or site in Microsoft 365 or a resource in Azure – nested groups, SharePoint groups, sharing links, broken inheritance, Azure RBAC and PIM – and which change closes each path. It reads only, runs on your own computer and sends nothing anywhere.*
 
@@ -37,7 +37,7 @@ Frågan ”varför kommer den här personen åt det här?” tar ofta timmar att
 - **Granskningsloggar** (`-audit`) – vem som gjorde det och när, direkt i förklaringen:
   - vem som delade en fil eller mapp, eller skapade en länk (Purview)
   - vem som lade någon i en grupp, eller om det var synken från lokala AD (Entra)
-  - vem som gav en roll i Azure (aktivitetsloggen)
+  - vem som gav en roll i Azure (det sparas på rollen och läses alltid; aktivitetsloggen fyller i det som saknas)
 - **`who`** – alla som kommer åt en resurs, med behörighet och kortaste väg
 - **`serve`** – en webbsida på den egna datorn (127.0.0.1) med träd, personval och vägarna som en kedja av rutor
 - **`whyaccess`** (utan något efter) – loggar in och öppnar webbsidan; klistra in en länk och välj person, så läses bara det som behövs
@@ -128,7 +128,7 @@ Utan `-site` läses alla webbplatser kontot ser. Kontot behöver vara administra
 |---|---|---|---|
 | Purview | vem som delade filer och mappar, och skapade länkar | 180 dagar | rollen *Audit Reader* (eller *View-Only Audit Logs*) i Purview |
 | Entra | vem som lade till medlemmar i grupper | 7 dagar, 30 med Entra ID P1/P2 | rollen *Reports Reader* (eller *Security Reader*) i Entra |
-| Azure | vem som gav roller | 90 dagar | rollen *Reader* på prenumerationen |
+| Azure | vem som gav roller | så länge rollen finns (aktivitetsloggen 90 dagar) | rollen *Reader* på prenumerationen |
 
 **Purview kräver en sökning.** Med `-audit` ber whyaccess Purview starta en sökning i granskningsloggen. Det är det enda anropet som inte är en ren läsning: sökningen ändrar ingenting i filer, grupper eller behörigheter, men den sparas och syns i Purview under *Granskning*. Utan `-audit` gör programmet bara läsningar.
 
@@ -147,7 +147,7 @@ En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, oc
 - Graph berättar inte **vem** som delade en fil eller **när**; det kommer från granskningsloggen med `-audit`, och bara så långt bakåt som loggen sparar. Det som är äldre visas utan vem och när.
 - Granskning: en länk får vem och när bara när det är tydligt vilken länk händelsen gäller (en länk av samma sort på samma fil).
 - Granskning: tillägg i SharePoint-gruppers medlemslistor läses inte, bara grupper i Entra.
-- Granskning: roller på hanteringsgrupper finns inte i prenumerationernas aktivitetslogg och får därför ingen vem och när.
+- Granskning: när en roll i Azure har skapats av ett program eller ett skript visas bara när, inte vem.
 - Behörigheter på själva webbplatsen syns via biblioteken när Graph används.
 - Systembibliotek (Site Assets, Style Library m.fl.) syns inte via Graph.
 - Underwebbplatser läses som egna webbplatser.

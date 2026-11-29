@@ -288,7 +288,9 @@ function chain(steps, compact) {
     // ensam i slutet av en rad.
     const unit = el("div", "unit");
     if (i > 0) unit.append(icon("arrow", "connector"));
-    const last = i === steps.length - 1 && i > 0;
+    // Slutet av vägen markeras; i tabellen är personen bortplockad, så där
+    // kan slutet vara det enda steget.
+    const last = i === steps.length - 1 && (i > 0 || compact);
     const st = el("div", "step " + s.kind + (last ? " end" : ""));
     st.append(el("div", "k", STEP[s.kind] || s.kind));
     const l = el("div", "l");
