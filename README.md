@@ -15,7 +15,7 @@ Förklarar i vanlig svenska **varför en person kommer åt en fil, mapp eller we
 
 *Bilden är från en riktig testmiljö; namnet på tenanten och domänen är maskerade.*
 
-**Status:** under utveckling. Provat mot en riktig miljö: Entra, SharePoint, synk från lokala AD, granskningsloggar i Entra och Purview, och roller och PIM i en Azure-prenumeration. Delningslänkar och hanteringsgrupper är hittills provade mot testdata.
+**Status:** under utveckling. Provat mot en riktig miljö: Entra, SharePoint med delningslänkar, synk från lokala AD, granskningsloggar i Entra och Purview, och roller och PIM i en Azure-prenumeration. Hanteringsgrupper är hittills bara provade mot testdata.
 
 *In English: whyaccess explains, in plain Swedish, why a person can open a file, folder or site in Microsoft 365 or a resource in Azure – nested groups, SharePoint groups, sharing links, broken inheritance, Azure RBAC and PIM – and which change closes each path. It reads only, runs on your own computer and sends nothing anywhere.*
 
@@ -43,17 +43,58 @@ Frågan ”varför kommer den här personen åt det här?” tar ofta timmar att
 - **`whyaccess`** (utan något efter) – loggar in och öppnar webbsidan; klistra in en länk och välj person, så läses bara det som behövs
 - **`collect`** – läser en ögonblicksbild från Microsoft 365: användare, grupper, SharePoint-webbplatser, bibliotek, mappar, filer och delningslänkar, och med `-azure` även rollerna i Azure
 
-## Ladda ner
+## Kom igång
 
-Färdiga program för Windows, macOS och Linux finns under [Releases](https://github.com/Idris1980/whyaccess/releases). På en vanlig Windows-dator: `whyaccess-windows-amd64.exe`. Programmet är inte kodsignerat, så Windows kan varna första gången (*Mer info* → *Kör ändå*). Varje fil har ett signerat ursprung som går att kontrollera:
+Ingen installation och ingen egen appregistrering behövs.
+
+**Det här behöver kontot**
+
+| För att | Behövs |
+|---|---|
+| godkänna appen, första gången i organisationen | *Global administratör* (eller *Privileged Role Administrator*) |
+| se behörigheterna på en SharePoint-webbplats | administratör för webbplatsen – Global administratör räcker inte automatiskt |
+| se vem som lade till någon i en grupp | *Reports Reader* (ingår i Global administratör) |
+| se roller i Azure | *Reader* på prenumerationen |
+
+**1. Ladda ner.** Under [Releases](https://github.com/Idris1980/whyaccess/releases), ta `whyaccess-windows-amd64.exe` under den senaste versionen. Filen är hela programmet. (Det finns också versioner för macOS och Linux.)
+
+**2. Starta.** Dubbelklicka på filen. Programmet är inte kodsignerat, så Windows varnar första gången: *Mer info* → *Kör ändå*. Ett fönster öppnas; det ska vara öppet så länge du använder programmet.
+
+**3. Logga in.** Webbläsaren öppnar Microsofts inloggning. Logga in med ditt jobbkonto.
+
+**4. Godkänn appen – bara första gången i organisationen.** Microsoft visar *whyaccess* från *idrisaltun.com*, vilka läsbehörigheter appen ber om och en länk till [integritetspolicyn](https://idrisaltun.com/whyaccess/integritet/).
+- Är du Global administratör: kryssa i *Godkänn för organisationens räkning* och klicka *Godkänn*. Då slipper alla andra i organisationen rutan.
+- Annars får du beskedet att en administratör måste godkänna. Be en Global administratör göra steg 1–4 en gång.
+
+**5. Klistra in en länk.** Webbsidan öppnas av sig själv. I SharePoint: de tre punkterna vid filen eller mappen → *Kopiera länk*, och klistra in den i rutan överst. Adressen från webbläsarens adressfält fungerar också. Första gången läses webbplatsen in, det tar några sekunder.
+
+**6. Välj person.** Utan person visas alla som kommer åt, med kortaste väg. Skriv ett namn i rutan *Person* för att se alla vägar för just den personen och vad som stänger varje väg.
+
+**7. Gör ändringen där den ska göras.** whyaccess ändrar ingenting själv, men säger var ändringen görs: i Entra, i SharePoint eller i lokala AD. Vill du se att vägen är borta: starta programmet igen och klistra in samma länk.
+
+**8. Stäng fönstret** när du är klar. Allt som lästs försvinner.
+
+**Mer, från PowerShell**
+
+```
+cd $HOME\Downloads
+.\whyaccess-windows-amd64.exe start -azure
+```
+
+tar med roller i Azure. Vem som delade filer kommer ur Purview, som kräver en sökning:
+
+```
+.\whyaccess-windows-amd64.exe collect -audit -out snapshot.json
+.\whyaccess-windows-amd64.exe serve -snapshot snapshot.json
+```
+
+Se [Läsa en riktig miljö](#läsa-en-riktig-miljö) för alla val.
+
+**Kontrollera filen (valfritt).** Varje fil i en release har ett signerat ursprung som visar att den byggdes från koden här:
 
 ```
 gh attestation verify whyaccess-windows-amd64.exe --repo Idris1980/whyaccess
 ```
-
-Starta programmet och logga in med ditt vanliga konto. Ingen egen appregistrering behövs: releaserna använder en gemensam app som bara ber om läsbehörigheter.
-
-**Första gången i en organisation** måste en administratör (Global administratör eller Privileged Role Administrator) godkänna appen. Logga in som administratör, kryssa i *Godkänn för organisationens räkning* och klicka *Godkänn*. Därefter kan andra i organisationen, med rätt roller, använda programmet utan att godkänna något. Rutan visar vem som har publicerat appen och exakt vilka läsbehörigheter den ber om.
 
 Vill du hellre ha en egen app i den egna organisationen, se [Egen appregistrering](#egen-appregistrering).
 
