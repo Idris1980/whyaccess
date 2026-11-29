@@ -51,7 +51,12 @@ func serveSource(src web.Source, port int, open bool) int {
 	}
 
 	fmt.Fprintf(os.Stderr, "Webbsidan finns på %s\n", url)
-	fmt.Fprintln(os.Stderr, "Den nås bara från den här datorn. Avsluta med Ctrl+C.")
+	fmt.Fprintln(os.Stderr, "Webbsidan fungerar så länge det här fönstret är öppet, och den nås bara från den här datorn.")
+	if src.Open != nil {
+		fmt.Fprintln(os.Stderr, "Stäng fönstret när du är klar – då försvinner allt som lästs.")
+	} else {
+		fmt.Fprintln(os.Stderr, "Stäng fönstret (eller tryck Ctrl+C) när du är klar.")
+	}
 	if open {
 		openBrowser(url)
 	}
