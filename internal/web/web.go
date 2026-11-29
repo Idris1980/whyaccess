@@ -4,8 +4,12 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"sort"
@@ -58,7 +62,13 @@ func Fixed(s *snapshot.Snapshot) Source {
 // Handler ger webbsidan och dess frågor. allowedHosts är de värdnamn
 // (med port) som sidan får nås på; andra avvisas, vilket stoppar försök
 // från andra webbplatser att läsa uppgifterna via webbläsaren.
-func Handler(src Source, allowedHosts []string) http.Handler {
+//
+// token är den hemliga nyckeln som adressen till sidan innehåller (?t=…).
+// Första besöket byter den mot en kaka, och därefter krävs kakan. Så kommer
+// bara den som har adressen åt sidan, även på en dator som flera använder
+// samtidigt (t.ex. en terminalserver), där alla når 127.0.0.1. Tom token
+// stänger av kontrollen (används i tester).
+func Handler(src Source, allowedHosts []string, token string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -133,8 +143,50 @@ func Handler(src Source, allowedHosts []string) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if token != "" && !admitted(w, r, token) {
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// NewToken ger en ny slumpad nyckel till sidan.
+func NewToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// admitted släpper in den som har nyckeln, i adressen eller som kaka.
+// Annars svarar den själv och ger false.
+func admitted(w http.ResponseWriter, r *http.Request, token string) bool {
+	// Kakan gäller per port, så att två program som körs samtidigt inte
+	// skriver över varandras kakor (kakor skiljer inte på portar).
+	_, port, _ := net.SplitHostPort(r.Host)
+	name := "whyaccess_" + port
+	same := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(token)) == 1 }
+
+	if t := r.URL.Query().Get("t"); t != "" {
+		if !same(t) {
+			http.Error(w, "fel nyckel i adressen", http.StatusForbidden)
+			return false
+		}
+		http.SetCookie(w, &http.Cookie{Name: name, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		// Ta bort nyckeln ur adressfältet.
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return false
+	}
+	if c, err := r.Cookie(name); err == nil && same(c.Value) {
+		return true
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	fmt.Fprintln(w, "Den här sidan kräver adressen som whyaccess skrev ut när det startade (den innehåller en nyckel).")
+	fmt.Fprintln(w, "Öppna den adressen igen. Har programmet startats om har nyckeln bytts.")
+	return false
 }
 
 // AllowedHosts ger värdnamnen sidan får nås på för en adress som 127.0.0.1:1234.

@@ -44,9 +44,15 @@ func serveSource(src web.Source, port int, open bool) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	url := "http://" + ln.Addr().String() + "/"
+	// Adressen innehåller en hemlig nyckel; utan den kommer man inte åt sidan.
+	token, err := web.NewToken()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	url := "http://" + ln.Addr().String() + "/?t=" + token
 	srv := &http.Server{
-		Handler:           web.Handler(src, web.AllowedHosts(ln.Addr())),
+		Handler:           web.Handler(src, web.AllowedHosts(ln.Addr()), token),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

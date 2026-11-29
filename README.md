@@ -187,6 +187,8 @@ En logg som inte går att läsa (fel roll, saknad licens) skrivs ut och hoppas �
 
 En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, och med `-audit` även vem som gjorde vad och när. Den sparas bara lokalt, `.gitignore` stoppar `snapshot*.json`, och webbsidan nås bara från den egna datorn.
 
+Webbsidan kräver dessutom en hemlig nyckel som skapas varje gång programmet startar och finns i adressen det öppnar. Första besöket byter nyckeln mot en kaka i just den webbläsaren. Så kan inte heller andra som är inloggade på samma dator, till exempel på en terminalserver, öppna sidan. Startas programmet om byts nyckeln, så gamla bokmärken slutar fungera.
+
 Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicyn: [idrisaltun.com/whyaccess/integritet](https://idrisaltun.com/whyaccess/integritet/) ([in English](https://idrisaltun.com/whyaccess/privacy/)).
 
 ## Kända begränsningar
