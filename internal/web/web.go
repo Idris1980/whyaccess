@@ -66,7 +66,9 @@ func Handler(src Source, allowedHosts []string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/meta", func(w http.ResponseWriter, r *http.Request) {
 		s := src.Get()
-		m := meta{Live: src.Open != nil, Tenant: s.Tenant, Snapshot: s.TakenAt.Format("2006-01-02 15:04")}
+		// Tomma listor, inte null: i början har sidan inga webbplatser än.
+		m := meta{Live: src.Open != nil, Tenant: s.Tenant, Snapshot: s.TakenAt.Format("2006-01-02 15:04"),
+			Users: []userItem{}, Resources: []resourceItem{}}
 		for _, u := range s.Users {
 			var flags []string
 			if u.Disabled {
