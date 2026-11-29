@@ -29,6 +29,8 @@ jobs:
       - name: Bygg för varje plattform
         env:
           TAG: ${{ github.ref_name }}
+          # Den gemensamma appregistreringen (en variabel i repot, ingen hemlighet).
+          CLIENT: ${{ vars.WHYACCESS_CLIENT_ID }}
         run: |
           mkdir dist
           for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
@@ -36,7 +38,7 @@ jobs:
             out="dist/whyaccess-$os-$arch"
             [ "$os" = windows ] && out="$out.exe"
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.version=$TAG" -o "$out" ./cmd/whyaccess
+              -ldflags "-s -w -X main.version=$TAG -X main.defaultClient=$CLIENT" -o "$out" ./cmd/whyaccess
           done
           cd dist && sha256sum whyaccess-* > SHA256SUMS.txt
 
@@ -50,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          notes="Ladda ner whyaccess-windows-amd64.exe (vanlig Windows-dator) och starta den. Se README för appregistreringen.
+          notes="Ladda ner whyaccess-windows-amd64.exe (vanlig Windows-dator) och starta den. Första gången i en organisation behöver en administratör godkänna appen, se README.
 
           Programmet är inte kodsignerat, så Windows kan varna första gången (Mer info → Kör ändå).
           Varje fil har ett signerat ursprung. Kontrollera med: gh attestation verify whyaccess-windows-amd64.exe --repo Idris1980/whyaccess"

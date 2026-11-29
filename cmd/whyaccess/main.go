@@ -14,13 +14,18 @@ import (
 // version sätts när releasen byggs (-ldflags "-X main.version=v0.1.0").
 var version = "utvecklingsversion"
 
+// defaultClient är den gemensamma appregistreringen som releaserna byggs
+// med (-ldflags "-X main.defaultClient=…"). Den står inte i koden; den som
+// bygger själv anger sin egen app med -client.
+var defaultClient = ""
+
 func usage(w io.Writer) {
 	fmt.Fprint(w, `whyaccess – förklarar varför en person kommer åt en fil, mapp, webbplats eller Azure-resurs.
 
 Användning:
   whyaccess                (samma som start)
   whyaccess start   [-tenant DOMÄN] [-client APP-ID] [-azure] [-device]
-  whyaccess collect -tenant TENANT-ID -client APP-ID [-out FIL] [-site URL] [-no-sharepoint] [-rest]
+  whyaccess collect [-tenant TENANT-ID] [-client APP-ID] [-out FIL] [-site URL] [-no-sharepoint] [-rest]
                     [-azure] [-subscription ID] [-audit] [-device]
   whyaccess explain -snapshot FIL -user VEM -resource VAD
   whyaccess who     -snapshot FIL -resource VAD
@@ -35,8 +40,10 @@ start    det enklaste sättet: loggar in, läser användare och grupper och
 collect  läser (ändrar aldrig) användare, grupper och SharePoint från
          Microsoft 365, och om man vill rollerna i Azure, och sparar en
          ögonblicksbild.
-  -tenant    katalog-id (tenant-id) för miljön
-  -client    program-id (client-id) för appregistreringen
+  -tenant    domän eller katalog-id; behövs inte med en färdig release,
+             då loggar man in i den organisation kontot hör till
+  -client    program-id för en egen appregistrering (standard: den
+             gemensamma appen i en färdig release)
   -out       fil att spara i (standard snapshot.json)
   -site      läs bara den här webbplatsen (kan anges flera gånger);
              utan -site läses alla webbplatser kontot ser

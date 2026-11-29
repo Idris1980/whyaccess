@@ -51,7 +51,11 @@ Färdiga program för Windows, macOS och Linux finns under [Releases](https://gi
 gh attestation verify whyaccess-windows-amd64.exe --repo Idris1980/whyaccess
 ```
 
-Sedan behövs en appregistrering, se [Läsa en riktig miljö](#läsa-en-riktig-miljö).
+Starta programmet och logga in med ditt vanliga konto. Ingen egen appregistrering behövs: releaserna använder en gemensam app som bara ber om läsbehörigheter.
+
+**Första gången i en organisation** måste en administratör (Global administratör eller Privileged Role Administrator) godkänna appen. Logga in som administratör, kryssa i *Godkänn för organisationens räkning* och klicka *Godkänn*. Därefter kan andra i organisationen, med rätt roller, använda programmet utan att godkänna något. Rutan visar vem som har publicerat appen och exakt vilka läsbehörigheter den ber om.
+
+Vill du hellre ha en egen app i den egna organisationen, se [Egen appregistrering](#egen-appregistrering).
 
 ## Bygga
 
@@ -75,9 +79,9 @@ go test ./...
 
 ## Läsa en riktig miljö
 
-### Appregistrering
+### Egen appregistrering
 
-Skapa en appregistrering i Entra ID:
+Behövs bara om du bygger programmet själv eller inte vill använda den gemensamma appen. Skapa en appregistrering i Entra ID:
 
 - **Konton:** endast den egna organisationen
 - **Omdirigering:** *Public client/native* med `http://localhost`
@@ -96,7 +100,7 @@ Inga hemliga nycklar och inga skrivbehörigheter. Appen gör bara det inloggade 
 .\bin\whyaccess.exe
 ```
 
-Första gången frågar programmet efter miljön (domän, t.ex. `contoso.onmicrosoft.com`, eller katalog-id) och appregistreringens program-id, och sparar dem till nästa gång. Sedan loggar det in, läser användare och grupper och öppnar webbsidan.
+Med en färdig release loggar programmet in direkt i den organisation kontot hör till. Har du byggt det själv frågar det första gången efter miljön (domän, t.ex. `contoso.onmicrosoft.com`, eller katalog-id) och din egen apps program-id, och sparar dem till nästa gång. Sedan läser det användare och grupper och öppnar webbsidan.
 
 På webbsidan klistrar man in länken till filen, mappen eller webbplatsen man undrar över – adressen i webbläsaren, en delningslänk eller länken från *Kopiera länk* – och väljer person. Webbplatsen läses första gången något i den efterfrågas, och bara den. Vem som lade till medlemmar i grupper tas med om kontot får läsa granskningsloggen i Entra; vem som delade (Purview) kräver `collect -audit`.
 

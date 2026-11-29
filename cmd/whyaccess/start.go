@@ -95,17 +95,26 @@ func runStart(args []string, bare bool) int {
 		line, _ := in.ReadString('\n')
 		return strings.TrimSpace(line)
 	}
-	if c.Tenant == "" || c.Client == "" {
-		fmt.Fprintln(os.Stderr, "Första gången behöver whyaccess veta vilken miljö det gäller.")
+	// Med den gemensamma appen behövs inga frågor: man loggar in i den
+	// organisation kontot hör till. Annars frågar programmet första gången.
+	tenantID, clientID := c.Tenant, c.Client
+	if clientID == "" && defaultClient != "" {
+		clientID = defaultClient
 	}
-	if c.Tenant == "" {
-		c.Tenant, changed = ask("Domän (t.ex. contoso.onmicrosoft.com) eller katalog-id: "), true
-	}
-	if c.Client == "" {
-		c.Client, changed = ask("Program-id för appregistreringen: "), true
-	}
-	if c.Tenant == "" || c.Client == "" {
-		return fail(errors.New("både miljö och program-id behövs"))
+	if clientID != defaultClient || defaultClient == "" {
+		if c.Tenant == "" || c.Client == "" {
+			fmt.Fprintln(os.Stderr, "Första gången behöver whyaccess veta vilken miljö det gäller.")
+		}
+		if c.Tenant == "" {
+			c.Tenant, changed = ask("Domän (t.ex. contoso.onmicrosoft.com) eller katalog-id: "), true
+		}
+		if c.Client == "" {
+			c.Client, changed = ask("Program-id för appregistreringen: "), true
+		}
+		if c.Tenant == "" || c.Client == "" {
+			return fail(errors.New("både miljö och program-id behövs"))
+		}
+		tenantID, clientID = c.Tenant, c.Client
 	}
 	if changed {
 		if p, err := saveConfig(c); err == nil {
@@ -113,7 +122,7 @@ func runStart(args []string, bare bool) int {
 		}
 	}
 
-	cred, err := newCredential(c.Tenant, c.Client, *device)
+	cred, err := newCredential(tenantID, clientID, *device)
 	if err != nil {
 		return fail(err)
 	}

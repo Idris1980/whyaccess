@@ -20,8 +20,8 @@ import (
 
 func runCollect(args []string) int {
 	fs := flag.NewFlagSet("collect", flag.ContinueOnError)
-	tenant := fs.String("tenant", "", "katalog-id")
-	client := fs.String("client", "", "program-id för appregistreringen")
+	tenant := fs.String("tenant", "", "domän eller katalog-id (behövs inte med den gemensamma appen)")
+	client := fs.String("client", defaultClient, "program-id för appregistreringen")
 	out := fs.String("out", "snapshot.json", "fil att spara i")
 	device := fs.Bool("device", false, "logga in med kod")
 	noSP := fs.Bool("no-sharepoint", false, "läs bara Entra")
@@ -37,7 +37,7 @@ func runCollect(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if *tenant == "" || *client == "" {
+	if *client == "" || (*tenant == "" && *client != defaultClient) {
 		usage(os.Stderr)
 		return 2
 	}
@@ -133,7 +133,12 @@ func runCollect(args []string) int {
 }
 
 // newCredential loggar in som en person, i webbläsaren eller med kod.
+// Utan tenant loggar man in i den organisation kontot hör till; det kräver
+// en app som är öppen för alla organisationer.
 func newCredential(tenant, client string, device bool) (azcore.TokenCredential, error) {
+	if tenant == "" {
+		tenant = "organizations"
+	}
 	if device {
 		return azidentity.NewDeviceCodeCredential(&azidentity.DeviceCodeCredentialOptions{
 			TenantID: tenant,
