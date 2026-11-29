@@ -1,0 +1,173 @@
+# whyaccess
+
+Förklarar i vanlig svenska **varför en person kommer åt en fil, mapp eller webbplats** i Microsoft 365, **eller en resurs i Azure** – och vad som stänger varje väg.
+
+> Erik Lund är med i gruppen ”Lager”,
+> som är med i gruppen ”Alla anställda”,
+> som är med i SharePoint-gruppen ”Ekonomi – besökare”,
+> som har läsrätt på webbplatsen ”Ekonomi”.
+>
+> Så stänger du den här vägen:
+> • Ta ut gruppen ”Lager” ur gruppen ”Alla anställda” (påverkar 2 personer). Stänger även väg 2.
+> • …
+
+![whyaccess visar vägen från Erik Lund till filen Budget.docx: grupperna, vem som lade dit honom och när, och vad som stänger vägen](docs/whyaccess.webp)
+
+*Bilden är från en riktig testmiljö; namnet på tenanten och domänen är maskerade.*
+
+**Status:** under utveckling. Provat mot en riktig Microsoft 365-miljö (Entra, SharePoint, synk från lokala AD, granskningsloggar i Entra och Purview). Azure-delen och delningslänkar är hittills provade mot testdata.
+
+*In English: whyaccess explains, in plain Swedish, why a person can open a file, folder or site in Microsoft 365 or a resource in Azure – nested groups, SharePoint groups, sharing links, broken inheritance, Azure RBAC and PIM – and which change closes each path. It reads only, runs on your own computer and sends nothing anywhere.*
+
+## Varför
+
+Frågan ”varför kommer den här personen åt det här?” tar ofta timmar att reda ut: grupper inuti grupper, SharePoint-grupper, gamla delningslänkar, mappar som har brutit arvet, roller i Azure som sitter tre nivåer upp. Befintliga rapporter visar listor. whyaccess visar **vägen** och **var den kan klippas**.
+
+## Vad det kan
+
+- **`explain`** – alla vägar från en person till en resurs, med förklaring och ändringar som stänger varje väg
+  - visar när en ändring stänger flera vägar, och minsta antalet ändringar som tar bort all fast åtkomst
+  - varnar när en grupp kommer från lokala AD (ändras där) eller är dynamisk (ändra regeln)
+  - när arvet är brutet: visar exakt vad som skiljer mot stället resursen annars hade ärvt från
+  - avstängda konton, gäster, utgångna länkar och länkar som inte når fram
+- **Azure** – rolltilldelningar på hanteringsgrupper, prenumerationer, resursgrupper och resurser
+  - visar var rollen sitter och att den gäller allt under (arvet går inte att stänga av i Azure)
+  - roller som kan slås på i PIM visas som villkorade vägar
+  - rollens styrka räknas ut ur vad den får göra, så även egna roller blir rätt: läsa, ändra, eller ändra och ge andra åtkomst
+- **Granskningsloggar** (`-audit`) – vem som gjorde det och när, direkt i förklaringen:
+  - vem som delade en fil eller mapp, eller skapade en länk (Purview)
+  - vem som lade någon i en grupp, eller om det var synken från lokala AD (Entra)
+  - vem som gav en roll i Azure (aktivitetsloggen)
+- **`who`** – alla som kommer åt en resurs, med behörighet och kortaste väg
+- **`serve`** – en webbsida på den egna datorn (127.0.0.1) med träd, personval och vägarna som en kedja av rutor
+- **`whyaccess`** (utan något efter) – loggar in och öppnar webbsidan; klistra in en länk och välj person, så läses bara det som behövs
+- **`collect`** – läser en ögonblicksbild från Microsoft 365: användare, grupper, SharePoint-webbplatser, bibliotek, mappar, filer och delningslänkar, och med `-azure` även rollerna i Azure
+
+## Ladda ner
+
+Färdiga program för Windows, macOS och Linux finns under [Releases](https://github.com/Idris1980/whyaccess/releases). På en vanlig Windows-dator: `whyaccess-windows-amd64.exe`. Programmet är inte kodsignerat, så Windows kan varna första gången (*Mer info* → *Kör ändå*). Varje fil har ett signerat ursprung som går att kontrollera:
+
+```
+gh attestation verify whyaccess-windows-amd64.exe --repo Idris1980/whyaccess
+```
+
+Sedan behövs en appregistrering, se [Läsa en riktig miljö](#läsa-en-riktig-miljö).
+
+## Bygga
+
+Kräver Go 1.27 eller senare.
+
+```
+go build -o bin/whyaccess.exe ./cmd/whyaccess
+go test ./...
+```
+
+## Prova utan Microsoft 365
+
+`testdata/exempelbolaget.json` är ett påhittat företag (Exempelbolaget AB) med planterade fel:
+
+```
+.\bin\whyaccess.exe explain -snapshot testdata\exempelbolaget.json -user erik -resource budget
+.\bin\whyaccess.exe who     -snapshot testdata\exempelbolaget.json -resource lonelista
+.\bin\whyaccess.exe explain -snapshot testdata\exempelbolaget.json -user sara -resource kv-ekonomi
+.\bin\whyaccess.exe serve   -snapshot testdata\exempelbolaget.json
+```
+
+## Läsa en riktig miljö
+
+### Appregistrering
+
+Skapa en appregistrering i Entra ID:
+
+- **Konton:** endast den egna organisationen
+- **Omdirigering:** *Public client/native* med `http://localhost`
+- **Allow public client flows:** på (för inloggning med kod, `-device`)
+- **Delegerade behörigheter**, med administratörsgodkännande:
+  - Microsoft Graph: `User.Read`, `User.Read.All`, `Group.Read.All` (eller `GroupMember.Read.All`), `Sites.Read.All`
+  - SharePoint: `AllSites.Read` – för medlemmarna i webbplatsernas egna grupper
+  - Azure Service Management: `user_impersonation` – bara om Azure ska läsas (`-azure`)
+  - Microsoft Graph: `AuditLog.Read.All` och `AuditLogsQuery-SharePoint.Read.All` – bara för granskningsloggarna (`-audit`)
+
+Inga hemliga nycklar och inga skrivbehörigheter. Appen gör bara det inloggade kontot får göra, och programmet gör bara läsanrop – utom sökningen i granskningsloggen med `-audit`, se nedan.
+
+### Snabbast: bara starta
+
+```
+.\bin\whyaccess.exe
+```
+
+Första gången frågar programmet efter miljön (domän, t.ex. `contoso.onmicrosoft.com`, eller katalog-id) och appregistreringens program-id, och sparar dem till nästa gång. Sedan loggar det in, läser användare och grupper och öppnar webbsidan.
+
+På webbsidan klistrar man in länken till filen, mappen eller webbplatsen man undrar över – adressen i webbläsaren, en delningslänk eller länken från *Kopiera länk* – och väljer person. Webbplatsen läses första gången något i den efterfrågas, och bara den. Vem som lade till medlemmar i grupper tas med om kontot får läsa granskningsloggen i Entra; vem som delade (Purview) kräver `collect -audit`.
+
+Allt finns bara i minnet medan programmet kör. Avsluta med Ctrl+C. Byt miljö med `whyaccess start -tenant … -client …`.
+
+### Läsa allt på en gång
+
+```
+.\bin\whyaccess.exe collect -tenant TENANT-ID -client APP-ID -out snapshot.json
+.\bin\whyaccess.exe collect -tenant TENANT-ID -client APP-ID -site https://contoso.sharepoint.com/sites/Ekonomi -out snapshot.json
+```
+
+Utan `-site` läses alla webbplatser kontot ser. Kontot behöver vara administratör för webbplatserna för att se deras behörigheter.
+
+```
+.\bin\whyaccess.exe collect -tenant TENANT-ID -client APP-ID -azure -out snapshot.json
+.\bin\whyaccess.exe collect -tenant TENANT-ID -client APP-ID -no-sharepoint -subscription Produktion -out snapshot.json
+```
+
+`-azure` läser alla prenumerationer kontot ser; `-subscription` begränsar till en eller flera. Kontot behöver rollen **Reader** på prenumerationerna, eller på en hanteringsgrupp ovanför för att även se hanteringsgrupperna. Går de inte att läsa hamnar rollerna därifrån på prenumerationen, med en anteckning om var de egentligen sitter.
+
+```
+.\bin\whyaccess.exe collect -tenant TENANT-ID -client APP-ID -azure -audit -out snapshot.json
+```
+
+`-audit` läser tre granskningsloggar:
+
+| Logg | Vad | Hur långt bakåt | Kontot behöver |
+|---|---|---|---|
+| Purview | vem som delade filer och mappar, och skapade länkar | 180 dagar | rollen *Audit Reader* (eller *View-Only Audit Logs*) i Purview |
+| Entra | vem som lade till medlemmar i grupper | 7 dagar, 30 med Entra ID P1/P2 | rollen *Reports Reader* (eller *Security Reader*) i Entra |
+| Azure | vem som gav roller | 90 dagar | rollen *Reader* på prenumerationen |
+
+**Purview kräver en sökning.** Med `-audit` ber whyaccess Purview starta en sökning i granskningsloggen. Det är det enda anropet som inte är en ren läsning: sökningen ändrar ingenting i filer, grupper eller behörigheter, men den sparas och syns i Purview under *Granskning*. Utan `-audit` gör programmet bara läsningar.
+
+Sökningen kan ta allt från några minuter till en timme. whyaccess väntar i upp till 20 minuter (`-audit-wait`). Hinner den inte bli klar sparas ögonblicksbilden ändå, och programmet skriver ut ett `-audit-query`-id. Kör samma kommando igen senare med det tillagt så hämtas svaret utan att en ny sökning startas.
+
+En logg som inte går att läsa (fel roll, saknad licens) skrivs ut och hoppas över; resten läses ändå.
+
+`-rest` läser behörigheterna med SharePoints eget gränssnitt i stället för Graph. Det kräver `AllSites.FullControl` och finns för jämförelse.
+
+## Integritet
+
+En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, och med `-audit` även vem som gjorde vad och när. Den sparas bara lokalt, `.gitignore` stoppar `snapshot*.json`, och webbsidan nås bara från den egna datorn.
+
+## Kända begränsningar
+
+- Graph berättar inte **vem** som delade en fil eller **när**; det kommer från granskningsloggen med `-audit`, och bara så långt bakåt som loggen sparar. Det som är äldre visas utan vem och när.
+- Granskning: en länk får vem och när bara när det är tydligt vilken länk händelsen gäller (en länk av samma sort på samma fil).
+- Granskning: tillägg i SharePoint-gruppers medlemslistor läses inte, bara grupper i Entra.
+- Granskning: roller på hanteringsgrupper finns inte i prenumerationernas aktivitetslogg och får därför ingen vem och när.
+- Behörigheter på själva webbplatsen syns via biblioteken när Graph används.
+- Systembibliotek (Site Assets, Style Library m.fl.) syns inte via Graph.
+- Underwebbplatser läses som egna webbplatser.
+- Azure: nekande tilldelningar (deny assignments) och villkor på rolltilldelningar (ABAC) läses inte, så en roll kan visas trots att ett villkor begränsar den.
+- Azure: roller till tjänstekonton och hanterade identiteter tas inte med, bara personer och grupper. Loggen säger hur många som hoppades över.
+- Azure: roller i Entra ID (t.ex. Global administratör) och de gamla klassiska administratörerna läses inte.
+- Azure: roller som kan slås på (PIM) kräver att kontot får läsa dem; annars skriver `collect` det och fortsätter utan dem.
+
+## Testmiljö
+
+`testmiljo/` innehåller skript för att bygga upp testföretaget i en egen labbtenant (lokala AD, Entra och SharePoint) och för att felsöka synken mellan lokala AD och Entra. Tenanten anges när skripten körs, till exempel `.\2-entra.ps1 -TenantId KATALOG-ID -Domain contoso.onmicrosoft.com`, och skriptet stoppar om du är inloggad någon annanstans. Kör dem bara i en labbtenant.
+
+## Uppbyggnad
+
+```
+cmd/whyaccess      kommandona (collect, explain, who, serve)
+internal/snapshot  formatet för en ögonblicksbild, med kontroll
+internal/engine    räknar ut vägar, ändringar och skillnader
+internal/sv        texten på svenska (och vyerna till webbsidan)
+internal/collect   läser från Microsoft Graph, SharePoint och Azure
+internal/web       den lokala webbsidan
+testdata           det påhittade testföretaget
+```

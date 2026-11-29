@@ -1,0 +1,108 @@
+{
+  "tenant": "Exempelbolaget AB",
+  "takenAt": "2026-11-22T10:00:00Z",
+  "users": [
+    { "id": "u-mikael", "name": "Mikael Ek", "upn": "mikael.ek@exempelbolaget.example" },
+    { "id": "u-anna", "name": "Anna Berg", "upn": "anna.berg@exempelbolaget.example" },
+    { "id": "u-erik", "name": "Erik Lund", "upn": "erik.lund@exempelbolaget.example", "onPremSynced": true },
+    { "id": "u-omar", "name": "Omar Haddad", "upn": "omar.haddad@exempelbolaget.example", "onPremSynced": true },
+    { "id": "u-lisa", "name": "Lisa Holm", "upn": "lisa.holm@exempelbolaget.example" },
+    { "id": "u-sara", "name": "Sara Nyström", "upn": "sara.nystrom@exempelbolaget.example" },
+    { "id": "u-johan", "name": "Johan Strand", "upn": "johan.strand@exempelbolaget.example" },
+    { "id": "u-petra", "name": "Petra Sand", "upn": "petra.sand@exempelbolaget.example", "disabled": true },
+    { "id": "u-karin", "name": "Karin Vik", "upn": "karin.vik_revisionsbyran.example#EXT#@exempelbolaget.example", "guest": true }
+  ],
+  "groups": [
+    { "id": "g-lager", "name": "Lager", "kind": "security", "onPremSynced": true, "members": ["u-erik", "u-omar"] },
+    { "id": "g-salj", "name": "Sälj", "kind": "security", "members": ["u-lisa"] },
+    { "id": "g-ekonomi", "name": "Ekonomi", "kind": "security", "members": ["u-anna", "u-petra"] },
+    { "id": "g-ledning", "name": "Ledning", "kind": "security", "members": ["u-mikael", "u-anna"] },
+    { "id": "g-it", "name": "IT", "kind": "security", "members": ["u-sara"] },
+    { "id": "g-alla", "name": "Alla anställda", "kind": "security", "members": ["g-lager", "g-salj", "g-ekonomi", "g-ledning", "g-it"],
+      "memberAdded": { "g-lager": { "by": "u-sara", "at": "2026-11-18T14:02:00Z" } } },
+    { "id": "g-konsulter", "name": "Konsulter", "kind": "security", "members": ["u-johan"] },
+    { "id": "g-projektnorr", "name": "Projekt Norr", "kind": "m365", "members": ["u-lisa", "u-johan"] },
+
+    { "id": "sp-ekonomi-agare", "name": "Ekonomi – ägare", "kind": "sharepoint", "site": "ekonomi", "members": ["g-ekonomi"] },
+    { "id": "sp-ekonomi-medlemmar", "name": "Ekonomi – medlemmar", "kind": "sharepoint", "site": "ekonomi", "members": ["g-ledning"] },
+    { "id": "sp-ekonomi-besokare", "name": "Ekonomi – besökare", "kind": "sharepoint", "site": "ekonomi", "members": ["g-alla"] },
+
+    { "id": "sp-norr-agare", "name": "Projekt Norr – ägare", "kind": "sharepoint", "site": "norr", "members": ["u-lisa"] },
+    { "id": "sp-norr-medlemmar", "name": "Projekt Norr – medlemmar", "kind": "sharepoint", "site": "norr", "members": ["g-projektnorr"] },
+
+    { "id": "sp-intra-agare", "name": "Intranät – ägare", "kind": "sharepoint", "site": "intranat", "members": ["g-it"] },
+    { "id": "sp-intra-besokare", "name": "Intranät – besökare", "kind": "sharepoint", "site": "intranat", "members": ["special:everyone-except-external"] },
+
+    { "id": "sp-salj-agare", "name": "Sälj – ägare", "kind": "sharepoint", "site": "salj", "members": ["u-lisa"] },
+    { "id": "sp-salj-medlemmar", "name": "Sälj – medlemmar", "kind": "sharepoint", "site": "salj", "members": ["g-salj"] }
+  ],
+  "resources": [
+    { "id": "ekonomi", "name": "Ekonomi", "kind": "site", "grants": [
+      { "principal": "sp-ekonomi-agare", "role": "full" },
+      { "principal": "sp-ekonomi-medlemmar", "role": "edit" },
+      { "principal": "sp-ekonomi-besokare", "role": "read" }
+    ] },
+    { "id": "ekonomi/dokument", "name": "Dokument", "kind": "library", "parent": "ekonomi" },
+    { "id": "ekonomi/dokument/budget-2027.xlsx", "name": "Budget 2027.xlsx", "kind": "file", "parent": "ekonomi/dokument" },
+    { "id": "ekonomi/dokument/loner", "name": "Löner", "kind": "folder", "parent": "ekonomi/dokument", "uniquePermissions": true, "grants": [
+      { "principal": "sp-ekonomi-agare", "role": "full" },
+      { "principal": "u-mikael", "role": "read", "grantedBy": "u-anna", "grantedAt": "2026-06-10T08:45:00Z" }
+    ] },
+    { "id": "ekonomi/dokument/loner/lonelista-2026.xlsx", "name": "Lönelista 2026.xlsx", "kind": "file", "parent": "ekonomi/dokument/loner" },
+    { "id": "ekonomi/dokument/revision", "name": "Revision", "kind": "folder", "parent": "ekonomi/dokument" },
+
+    { "id": "norr", "name": "Projekt Norr", "kind": "site", "grants": [
+      { "principal": "sp-norr-agare", "role": "full" },
+      { "principal": "sp-norr-medlemmar", "role": "edit" }
+    ] },
+    { "id": "norr/dokument", "name": "Dokument", "kind": "library", "parent": "norr" },
+    { "id": "norr/dokument/anbud.docx", "name": "Anbud Kommunen.docx", "kind": "file", "parent": "norr/dokument" },
+
+    { "id": "intranat", "name": "Intranät", "kind": "site", "grants": [
+      { "principal": "sp-intra-agare", "role": "full" },
+      { "principal": "sp-intra-besokare", "role": "read" }
+    ] },
+    { "id": "intranat/dokument", "name": "Dokument", "kind": "library", "parent": "intranat" },
+    { "id": "intranat/dokument/personalhandbok.pdf", "name": "Personalhandbok.pdf", "kind": "file", "parent": "intranat/dokument" },
+
+    { "id": "salj", "name": "Sälj", "kind": "site", "grants": [
+      { "principal": "sp-salj-agare", "role": "full" },
+      { "principal": "sp-salj-medlemmar", "role": "edit" }
+    ] },
+    { "id": "salj/dokument", "name": "Dokument", "kind": "library", "parent": "salj" },
+    { "id": "salj/dokument/prislista-2027.pdf", "name": "Prislista 2027.pdf", "kind": "file", "parent": "salj/dokument" },
+
+    { "id": "mg-rot", "name": "Tenant Root Group", "kind": "management-group" },
+    { "id": "mg-exempel", "name": "Exempelbolaget", "kind": "management-group", "parent": "mg-rot", "grants": [
+      { "principal": "g-alla", "role": "read", "roleName": "Reader" }
+    ] },
+    { "id": "sub-produktion", "name": "Produktion", "kind": "subscription", "parent": "mg-exempel", "grants": [
+      { "principal": "u-mikael", "role": "full", "roleName": "Owner" },
+      { "principal": "g-it", "role": "full", "roleName": "Owner", "eligible": true },
+      { "principal": "g-konsulter", "role": "edit", "roleName": "Contributor", "grantedBy": "u-mikael", "grantedAt": "2026-09-15T11:20:00Z" }
+    ] },
+    { "id": "rg-ekonomi", "name": "rg-ekonomi", "kind": "resource-group", "parent": "sub-produktion", "grants": [
+      { "principal": "g-ekonomi", "role": "edit", "roleName": "Contributor" }
+    ] },
+    { "id": "st-ekonomi", "name": "stekonomi01", "kind": "azure-resource", "type": "Microsoft.Storage/storageAccounts", "parent": "rg-ekonomi", "grants": [
+      { "principal": "u-karin", "role": "read", "roleName": "Storage Blob Data Reader" }
+    ] },
+    { "id": "kv-ekonomi", "name": "kv-ekonomi", "kind": "azure-resource", "type": "Microsoft.KeyVault/vaults", "parent": "rg-ekonomi", "grants": [
+      { "principal": "u-petra", "role": "edit", "roleName": "Key Vault Administrator" }
+    ] },
+    { "id": "sub-test", "name": "Test", "kind": "subscription", "parent": "mg-exempel", "grants": [
+      { "principal": "g-it", "role": "edit", "roleName": "Contributor" }
+    ] },
+    { "id": "rg-test", "name": "rg-test", "kind": "resource-group", "parent": "sub-test" }
+  ],
+  "links": [
+    { "id": "l-budget-johan", "resource": "ekonomi/dokument/budget-2027.xlsx", "scope": "users", "role": "read",
+      "createdBy": "u-anna", "created": "2025-03-12T09:14:00Z", "recipients": ["u-johan"] },
+    { "id": "l-revision-karin", "resource": "ekonomi/dokument/revision", "scope": "users", "role": "read",
+      "createdBy": "u-anna", "created": "2026-01-15T13:00:00Z", "expires": "2026-04-30T00:00:00Z", "recipients": ["u-karin"] },
+    { "id": "l-prislista-alla", "resource": "salj/dokument/prislista-2027.pdf", "scope": "anyone", "role": "read",
+      "createdBy": "u-lisa", "created": "2026-09-02T08:30:00Z" },
+    { "id": "l-ekonomidok-org", "resource": "ekonomi/dokument", "scope": "organization", "role": "read",
+      "createdBy": "u-anna", "created": "2026-02-01T10:00:00Z" }
+  ]
+}

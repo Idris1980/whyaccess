@@ -1,0 +1,57 @@
+name: Release
+
+# Körs när en versionstagg pushas, t.ex. v0.1.0.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # skapa releasen
+      id-token: write     # signera med Sigstore
+      attestations: write # spara signaturerna
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - run: go vet ./...
+      - run: go test ./...
+
+      - name: Bygg för varje plattform
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os="${target%/*}"; arch="${target#*/}"
+            out="dist/whyaccess-$os-$arch"
+            [ "$os" = windows ] && out="$out.exe"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=$TAG" -o "$out" ./cmd/whyaccess
+          done
+          cd dist && sha256sum whyaccess-* > SHA256SUMS.txt
+
+      - name: Signera byggets ursprung
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/whyaccess-*
+
+      - name: Publicera releasen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="Ladda ner whyaccess-windows-amd64.exe (vanlig Windows-dator) och starta den. Se README för appregistreringen.
+
+          Programmet är inte kodsignerat, så Windows kan varna första gången (Mer info → Kör ändå).
+          Varje fil har ett signerat ursprung. Kontrollera med: gh attestation verify whyaccess-windows-amd64.exe --repo Idris1980/whyaccess"
+          gh release create "$TAG" --verify-tag --title "whyaccess $TAG" --notes "$notes" dist/*

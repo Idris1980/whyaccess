@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whyaccess</title>
+<style>
+:root {
+  --bg: #f4f6f9; --panel: #ffffff; --panel-2: #f8f9fb; --text: #18202b; --muted: #5d6878; --faint: #8a94a3;
+  --line: #e2e6ec; --line-2: #eef1f5;
+  --accent: #2357c6; --accent-soft: #eaf0fc; --sel: #dfe8fb;
+  --user: #2357c6; --group: #4f5b6b; --m365: #7a3fc2; --sharepoint: #0b7f86;
+  --special: #b45a09; --grant: #1d7a3a; --link: #9a6b00; --pim: #a3266f;
+  --ok: #1d7a3a; --ok-soft: #e7f4eb; --warn: #9a6b00; --warn-soft: #fbf3dc;
+  --no: #5d6878; --no-soft: #eef1f5; --bad: #b3261e; --bad-soft: #fbe9e7;
+  --unique: #c27a12;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1318; --panel: #171c23; --panel-2: #1c222b; --text: #e6eaf0; --muted: #a0aab8; --faint: #77828f;
+    --line: #2a323d; --line-2: #222933;
+    --accent: #7aa7ff; --accent-soft: #1d2a40; --sel: #233452;
+    --user: #7aa7ff; --group: #aab4c1; --m365: #b892f0; --sharepoint: #4fc3c9;
+    --special: #f0a35c; --grant: #6fcf8e; --link: #e6c25a; --pim: #f08cc4;
+    --ok: #6fcf8e; --ok-soft: #17301f; --warn: #e6c25a; --warn-soft: #332a12;
+    --no: #a0aab8; --no-soft: #222933; --bad: #f2867d; --bad-soft: #3a1c1a;
+    --unique: #f0b45c;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+svg { flex: none; }
+
+/* Överst */
+header { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; position: sticky; top: 0; z-index: 2; }
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand .mark { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.brand h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+header .meta { color: var(--muted); font-size: 13px; }
+.person { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.person label { color: var(--muted); font-size: 13px; }
+.pick { position: relative; }
+.pick input { padding: 7px 30px 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; width: 300px; }
+.pick input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.pick button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--faint); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+select { padding: 7px 32px 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; min-width: 280px; }
+
+/* Vänster: trädet */
+.layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 53px); }
+aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; position: sticky; top: 53px; height: calc(100vh - 53px); }
+.search { padding: 12px 12px 6px; position: relative; }
+.search svg { position: absolute; left: 22px; top: 22px; color: var(--faint); }
+.search input { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; }
+.search input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.tree { overflow: auto; padding: 0 8px 12px; flex: 1; }
+.tree button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; padding: 5px 8px; border-radius: 6px; cursor: pointer; min-width: 0; }
+.tree button:hover { background: var(--accent-soft); }
+.tree button.sel { background: var(--sel); font-weight: 600; }
+.tree .ico { color: var(--faint); display: grid; place-items: center; }
+.tree button.sel .ico { color: var(--accent); }
+.tree .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.tree .uq { width: 7px; height: 7px; border-radius: 50%; background: var(--unique); flex: none; }
+.tree .head { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 14px 8px 4px; }
+.tree .head:first-child { margin-top: 4px; }
+.legend { border-top: 1px solid var(--line-2); padding: 10px 16px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+.legend .uq { width: 7px; height: 7px; border-radius: 50%; background: var(--unique); }
+
+/* Höger */
+main { padding: 24px 32px 48px; min-width: 0; }
+.wrap { max-width: 1180px; }
+h2 { font-size: 22px; margin: 0; letter-spacing: -.01em; font-weight: 650; }
+.sub { color: var(--faint); font-size: 13px; margin: 2px 0 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 14px 0; box-shadow: var(--shadow); }
+.card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.card.cond { border-style: dashed; box-shadow: none; }
+.section-title { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 16px 0 8px; }
+
+/* Svaret */
+.verdict { display: flex; gap: 16px; align-items: flex-start; border-left: 5px solid var(--v); }
+.verdict .vico { width: 40px; height: 40px; border-radius: 50%; background: var(--vs); color: var(--v); display: grid; place-items: center; flex: none; }
+.verdict .vtitle { font-size: 19px; font-weight: 650; margin: 1px 0 4px; }
+.verdict p { margin: 1px 0; color: var(--muted); }
+.v-ok { --v: var(--ok); --vs: var(--ok-soft); }
+.v-warn { --v: var(--warn); --vs: var(--warn-soft); }
+.v-no { --v: var(--no); --vs: var(--no-soft); }
+.tiles { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.tile { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 14px; min-width: 120px; }
+.tile b { display: block; font-size: 20px; line-height: 1.2; }
+.tile span { font-size: 12px; color: var(--muted); }
+
+/* Märken */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--no-soft); color: var(--muted); white-space: nowrap; }
+.pill.read { background: var(--accent-soft); color: var(--accent); }
+.pill.edit, .pill.full { background: var(--warn-soft); color: var(--warn); }
+.pill.full { background: var(--bad-soft); color: var(--bad); }
+.pill.cond { background: var(--no-soft); color: var(--muted); border: 1px dashed var(--line); }
+.pill.add { background: var(--ok-soft); color: var(--ok); }
+.pill.rem { background: var(--bad-soft); color: var(--bad); }
+.pill.chg { background: var(--warn-soft); color: var(--warn); }
+.pill.tag { background: var(--warn-soft); color: var(--special); font-weight: 600; }
+
+/* Jämförelsen */
+.diff { list-style: none; margin: 0; padding: 0; }
+.diff li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line-2); }
+.diff li:last-child { border-bottom: 0; }
+.diff .pill { min-width: 82px; justify-content: center; }
+.diff .when { color: var(--faint); font-size: 13px; }
+.foot { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+/* Kedjan */
+.chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 4px 0 6px; row-gap: 10px; }
+.step { position: relative; border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 10px; padding: 8px 12px 9px; background: var(--panel); min-width: 120px; max-width: 280px; }
+.step .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--c); font-weight: 650; display: flex; align-items: center; gap: 5px; }
+.step .l { font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.step .n { font-size: 12px; color: var(--faint); margin-top: 3px; }
+.step .tag { margin-top: 5px; }
+.step.end { background: color-mix(in srgb, var(--c) 7%, var(--panel)); }
+.step.pim { border-style: dashed; border-top-style: solid; }
+.unit { display: flex; align-items: stretch; }
+.connector { display: flex; align-items: center; color: var(--faint); padding: 0 6px; }
+.user { --c: var(--user); } .group { --c: var(--group); } .m365 { --c: var(--m365); } .sharepoint { --c: var(--sharepoint); }
+.special { --c: var(--special); } .grant { --c: var(--grant); } .link { --c: var(--link); } .pim { --c: var(--pim); }
+.avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.story { color: var(--muted); font-size: 14px; margin: 10px 0 0; padding: 10px 14px; background: var(--panel-2); border-radius: 8px; }
+.story p { margin: 1px 0; }
+
+/* Så stänger du vägen */
+.cuts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cuts li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.cuts .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; margin-top: 1px; }
+.cuts .txt { flex: 1; }
+.cuts .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { margin: 4px 0; }
+
+/* Vem kommer åt */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--faint); font-weight: 650; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+td .chain { margin: 0; row-gap: 6px; }
+td .step { padding: 4px 9px; min-width: 0; border-top-width: 2px; }
+td .step .k { font-size: 10px; }
+td .step .l { font-size: 13px; margin: 0; }
+td .connector { padding: 0 3px; }
+.who { display: flex; align-items: center; gap: 9px; }
+.linkbtn { border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-align: left; }
+.linkbtn:hover { color: var(--accent); text-decoration: underline; }
+.flags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.ways { color: var(--muted); font-size: 13px; }
+
+/* Klistra in en länk */
+.ask { display: flex; gap: 10px; margin-bottom: 8px; }
+.ask input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; box-shadow: var(--shadow); }
+.ask input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.ask button { padding: 0 20px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.ask button:disabled { opacity: .6; cursor: default; }
+.status { font-size: 13px; color: var(--muted); min-height: 20px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.status.err { color: var(--bad); }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.hint { color: var(--faint); font-size: 13px; padding: 6px 8px; }
+
+.empty { color: var(--muted); padding: 60px 0; text-align: center; }
+.empty svg { color: var(--faint); margin-bottom: 8px; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 16px; }
+  .person { margin-left: 0; width: 100%; }
+  .pick { flex: 1; } .pick input { width: 100%; }
+  select { min-width: 0; flex: 1; }
+  .connector { padding: 0 3px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="6" r="3"/><circle cx="17" cy="18" r="3"/><path d="M10 11l4-3M10 13l4 3"/></svg></div>
+    <h1>whyaccess</h1>
+  </div>
+  <span class="meta" id="meta"></span>
+  <div class="person">
+    <label for="person">Person</label>
+    <div class="pick">
+      <input id="person" list="people" placeholder="Alla – sök namn eller e-post" autocomplete="off">
+      <button id="clear" type="button" title="Visa alla som kommer åt" aria-label="Rensa person" hidden>×</button>
+    </div>
+    <datalist id="people"></datalist>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="filter" type="search" placeholder="Sök fil, mapp eller resurs" aria-label="Sök resurs">
+    </div>
+    <div class="tree" id="tree" role="tree"></div>
+    <div class="legend"><span class="uq"></span>egna behörigheter – ärver inte</div>
+  </aside>
+  <main><div class="wrap">
+    <form class="ask" id="ask" hidden>
+      <input id="link" type="url" placeholder="Klistra in länken till en fil, mapp eller webbplats" aria-label="Länk" autocomplete="off">
+      <button id="go" type="submit">Visa</button>
+    </form>
+    <div class="status" id="status" hidden></div>
+    <div id="out"></div>
+  </div></main>
+</div>
+<script>
+"use strict";
+const KIND = {
+  site: "webbplats", library: "bibliotek", folder: "mapp", file: "fil",
+  "management-group": "hanteringsgrupp", subscription: "prenumeration", "resource-group": "resursgrupp", "azure-resource": "resurs"
+};
+const AZURE = new Set(["management-group", "subscription", "resource-group", "azure-resource"]);
+const STEP = { user: "person", group: "grupp", m365: "M365-grupp", sharepoint: "SharePoint-grupp", special: "alla", grant: "behörighet", link: "länk", pim: "kan slås på" };
+
+// Ikoner (fasta strängar, inget från ögonblicksbilden hamnar här).
+const P = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
+const svg = (d, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" ${P}>${d}</svg>`;
+const ICON = {
+  site: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>'),
+  library: svg('<path d="M4 19V5a1 1 0 011-1h3a1 1 0 011 1v14M9 19V8a1 1 0 011-1h3a1 1 0 011 1v11M15.5 6.5l2.9-.8a1 1 0 011.2.7l3 11.2M3 19h18"/>'),
+  folder: svg('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),
+  file: svg('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
+  "management-group": svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
+  subscription: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/>'),
+  "resource-group": svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h3v3H8zM13 13h3v3h-3z"/>'),
+  "azure-resource": svg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 18),
+  yes: svg('<path d="M5 12.5l4.5 4.5L19 7"/>', 22),
+  no: svg('<path d="M6 6l12 12M18 6L6 18"/>', 20),
+  cond: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 22),
+  pick: svg('<path d="M15 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M9 13l2 2 4-4"/>', 40),
+};
+
+let meta = null, selected = null, personId = "";
+const label = u => u.name + (u.upn ? ` (${u.upn})` : "") + (u.flags ? ` – ${u.flags}` : "");
+// setPerson väljer person (tomt = alla) och visar namnet i sökrutan.
+function setPerson(id) {
+  const u = meta.users.find(x => x.id === id);
+  personId = u ? u.id : "";
+  document.getElementById("person").value = u ? label(u) : "";
+  document.getElementById("clear").hidden = !u;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function icon(name, cls) {
+  const s = el("span", cls || "ico");
+  s.innerHTML = ICON[name] || "";
+  return s;
+}
+function pill(text, cls) { return el("span", "pill " + (cls || ""), text); }
+// Färgen på ett behörighetsmärke: läsa blått, ändra gult, full rött.
+function roleClass(t) {
+  if (/^kan slå på|länk/.test(t)) return "cond";
+  if (/full|Owner|Administrator|allt/.test(t)) return "full";
+  if (/redigera|ändra|Contributor/.test(t)) return "edit";
+  return "read";
+}
+function initials(name) {
+  const p = name.trim().split(/\s+/);
+  return ((p[0] || "")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+}
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// Kedjan: person → grupper → behörigheten, ett kort per steg.
+function chain(steps, compact) {
+  const c = el("div", "chain");
+  steps.forEach((s, i) => {
+    // Pilen och kortet den pekar på hålls ihop, så att pilen aldrig blir
+    // ensam i slutet av en rad.
+    const unit = el("div", "unit");
+    if (i > 0) unit.append(icon("arrow", "connector"));
+    const last = i === steps.length - 1 && i > 0;
+    const st = el("div", "step " + s.kind + (last ? " end" : ""));
+    st.append(el("div", "k", STEP[s.kind] || s.kind));
+    const l = el("div", "l");
+    if (s.kind === "user" && !compact) l.append(el("span", "avatar", initials(s.label)));
+    l.append(document.createTextNode(s.label));
+    st.append(l);
+    if (!compact && s.note) st.append(el("div", "n", s.note));
+    if (!compact && s.tag) {
+      const t = el("div", "tag");
+      t.append(pill(s.tag === "lokala AD" ? "ändras i lokala AD" : "dynamisk – ändra regeln", "tag"));
+      st.append(t);
+    }
+    unit.append(st);
+    c.append(unit);
+  });
+  return c;
+}
+function story(lines) {
+  const d = el("div", "story");
+  (lines || []).forEach(l => d.append(el("p", "", l)));
+  return d;
+}
+
+// Jämförelsen: "+ Tillagt: X – läsrätt (delad av Y 2026-11-24)".
+function diffCard(diff) {
+  const card = el("div", "card");
+  card.append(el("h3", "", diff.heading));
+  const ul = el("ul", "diff");
+  const foot = [];
+  diff.lines.forEach(line => {
+    const m = line.match(/^([+−~]) (Tillagt|Borttaget|Ändrat): (.*)$/);
+    if (!m) { foot.push(line); return; }
+    const li = el("li");
+    li.append(pill(m[2], { "+": "add", "−": "rem", "~": "chg" }[m[1]]));
+    const w = m[3].match(/^(.*) \(((?:delad|given|lagd)[^)]*)\)$/);
+    const body = el("span", "", w ? w[1] : m[3]);
+    li.append(body);
+    if (w) li.append(el("span", "when", w[2]));
+    ul.append(li);
+  });
+  if (ul.children.length) card.append(ul);
+  foot.forEach(f => card.append(el("div", "foot", f)));
+  return card;
+}
+
+// Ändringarna som stänger en väg, med vad de påverkar som märken.
+function cutList(items) {
+  const ul = el("ul", "cuts");
+  items.forEach((t, i) => {
+    const li = el("li");
+    li.append(el("span", "num", String(i + 1)));
+    const tags = [];
+    t = t.replace(/ \(påverkar (\d+) person(?:er)?\)/, (_, n) => { tags.push([n === "1" ? "påverkar 1 person" : `påverkar ${n} personer`, ""]); return ""; });
+    t = t.replace(/\s*Stänger även (väg[^.]*)\./, (_, v) => { tags.push(["stänger även " + v, "add"]); return ""; });
+    const txt = el("div", "txt", t);
+    if (tags.length) {
+      const m = el("div", "meta");
+      tags.forEach(([x, c]) => m.append(pill(x, c)));
+      txt.append(m);
+    }
+    li.append(txt);
+    ul.append(li);
+  });
+  return ul;
+}
+
+function buildTree() {
+  const byParent = {};
+  meta.resources.forEach(r => (byParent[r.parent || ""] ||= []).push(r));
+  Object.values(byParent).forEach(a => a.sort((x, y) => (x.kind === "folder") === (y.kind === "folder") ? x.name.localeCompare(y.name, "sv") : (x.kind === "folder" ? -1 : 1)));
+  const tree = document.getElementById("tree");
+  const q = document.getElementById("filter").value.trim().toLowerCase();
+  tree.textContent = "";
+  const walk = (parent, depth) => (byParent[parent] || []).forEach(r => {
+    if (!q || r.name.toLowerCase().includes(q)) {
+      const b = el("button");
+      b.setAttribute("role", "treeitem");
+      b.style.paddingLeft = (8 + depth * 18) + "px";
+      b.title = (KIND[r.kind] || r.kind) + (r.unique ? " · egna behörigheter, ärver inte" : "");
+      b.append(icon(r.kind), el("span", "name", r.name));
+      if (r.unique) b.append(el("span", "uq"));
+      if (selected === r.id) { b.classList.add("sel"); b.setAttribute("aria-selected", "true"); }
+      b.onclick = () => { selected = r.id; buildTree(); show_(); };
+      tree.append(b);
+    }
+    walk(r.id, q ? depth : depth + 1);
+  });
+  const roots = byParent[""] || [];
+  const parts = [["Microsoft 365", roots.filter(r => !AZURE.has(r.kind))], ["Azure", roots.filter(r => AZURE.has(r.kind))]];
+  parts.forEach(([title, list]) => {
+    if (!list.length) return;
+    tree.append(el("div", "head", title));
+    byParent[""] = list;
+    walk("", 0);
+  });
+  byParent[""] = roots;
+  if (!tree.children.length) tree.append(el("p", "hint", meta.live && !meta.resources.length ? "Webbplatser visas här när du har klistrat in en länk." : "Inget matchar."));
+}
+
+async function show_() {
+  const out = document.getElementById("out");
+  if (!selected) { placeholder(out); return; }
+  const user = personId;
+  const h = new URLSearchParams({ r: selected });
+  if (user) h.set("u", user);
+  history.replaceState(null, "", "#" + h.toString());
+  try {
+    const v = user
+      ? await getJSON(`/api/explain?user=${encodeURIComponent(user)}&resource=${encodeURIComponent(selected)}`)
+      : await getJSON(`/api/who?resource=${encodeURIComponent(selected)}`);
+    out.textContent = "";
+    user ? renderExplain(out, v) : renderWho(out, v);
+  } catch (e) {
+    out.textContent = "";
+    out.append(el("p", "empty", "Något gick fel: " + e.message));
+  }
+}
+function placeholder(out) {
+  out.textContent = "";
+  const d = el("div", "empty");
+  d.append(icon("pick", ""),
+    el("p", "", meta && meta.live ? "Klistra in länken till filen, mappen eller webbplatsen du undrar över." : "Välj en fil, mapp, webbplats eller Azure-resurs till vänster."),
+    el("p", "", "Välj en person uppe till höger för att se varför just den personen kommer åt. Utan person visas alla som kommer åt."));
+  out.append(d);
+}
+
+function verdictCard(kind, title, lines, extra) {
+  const card = el("div", "card verdict " + { yes: "v-ok", cond: "v-warn", no: "v-no" }[kind]);
+  card.append(icon(kind, "vico"));
+  const body = el("div");
+  body.append(el("div", "vtitle", title));
+  lines.forEach(l => body.append(el("p", "", l)));
+  if (extra) body.append(extra);
+  card.append(body);
+  return card;
+}
+
+function renderExplain(out, v) {
+  out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot));
+  let kind = "no", title = "Kommer inte åt";
+  if (v.firm > 0) { kind = "yes"; title = "Kommer åt – " + v.best; }
+  else if (v.cond > 0) { kind = "cond"; title = "Kommer bara åt på villkor – " + v.best; }
+  out.append(verdictCard(kind, title, v.summary || []));
+  if (v.diff) out.append(diffCard(v.diff));
+  (v.paths || []).forEach(p => {
+    const card = el("div", "card" + (p.firm ? "" : " cond"));
+    const m = p.title.match(/^(.*?) – (.*)$/);
+    const h = el("h3", "", m ? m[1] : p.title);
+    if (m) h.append(pill(m[2], p.firm ? roleClass(m[2]) : "cond"));
+    card.append(h, chain(p.steps), story(p.lines));
+    if (p.cuts && p.cuts.length) {
+      card.append(el("div", "section-title", "Så stänger du den här vägen"), cutList(p.cuts));
+    }
+    out.append(card);
+  });
+  if (v.minimal) {
+    const card = el("div", "card");
+    card.append(el("h3", "", "Stänga all fast åtkomst"), el("p", "", v.minimal.heading), cutList(v.minimal.lines));
+    out.append(card);
+  }
+  if (v.notes && v.notes.length) {
+    const card = el("div", "card");
+    const ul = el("ul", "notes");
+    v.notes.forEach(n => ul.append(el("li", "", n)));
+    card.append(el("h3", "", "Att tänka på"), ul);
+    out.append(card);
+  }
+}
+
+function renderWho(out, v) {
+  out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot));
+  const n = v.firm.length, l = v.viaLink.length, e = (v.eligible || []).length;
+  const tiles = el("div", "tiles");
+  [[n, "fast åtkomst"], [l, "bara med länk"], [e, "kan slå på (PIM)"]].forEach(([x, t], i) => {
+    if (i > 0 && !x) return;
+    const d = el("div", "tile");
+    d.append(el("b", "", String(x)), el("span", "", t));
+    tiles.append(d);
+  });
+  const kind = n ? "yes" : (l || e ? "cond" : "no");
+  const title = n ? (n === 1 ? "1 person kommer åt" : `${n} personer kommer åt`) : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
+  // Rutorna med antal behövs bara när det finns mer än fast åtkomst.
+  out.append(verdictCard(kind, title, (v.summary || []).filter(s => !/^(\d+ person|Ingen har fast|.* till kan komma åt)/.test(s)), l || e ? tiles : null));
+  if (v.diff) out.append(diffCard(v.diff));
+  const table = (rows, title) => {
+    if (!rows.length) return;
+    const card = el("div", "card");
+    card.append(el("h3", "", title));
+    const t = el("table");
+    const head = el("tr");
+    ["Person", "Behörighet", "Kortaste vägen", "Sätt"].forEach(h => head.append(el("th", "", h)));
+    t.append(head);
+    rows.forEach(r => {
+      const tr = el("tr");
+      const name = el("td");
+      const who = el("div", "who");
+      who.append(el("span", "avatar", initials(r.name)));
+      const nb = el("div");
+      const b = el("button", "linkbtn", r.name);
+      b.title = "Visa alla vägar för " + r.name;
+      b.onclick = () => { setPerson(r.userId); show_(); };
+      nb.append(b);
+      if (r.flags && r.flags.length) {
+        const f = el("div", "flags");
+        r.flags.forEach(x => f.append(pill(x, "tag")));
+        nb.append(f);
+      }
+      who.append(nb);
+      name.append(who);
+      const role = el("td");
+      const rl = r.role || "med länk";
+      role.append(pill(rl, r.role ? roleClass(rl) : "cond"));
+      const path = el("td");
+      path.append(chain(r.steps.slice(1), true));
+      tr.append(name, role, path, el("td", "ways", r.ways === 1 ? "1 sätt" : `${r.ways} sätt`));
+      t.append(tr);
+    });
+    card.append(t);
+    out.append(card);
+  };
+  table(v.firm, "Fast åtkomst");
+  table(v.viaLink, "Bara med länk (om de har fått den)");
+  table(v.eligible || [], "Kan slå på en roll (PIM)");
+}
+
+// En inklistrad länk: läs webbplatsen (första gången) och visa resursen.
+async function openLink() {
+  const input = document.getElementById("link"), go = document.getElementById("go"), st = document.getElementById("status");
+  const link = input.value.trim();
+  if (!link) return;
+  go.disabled = true;
+  st.hidden = false;
+  st.className = "status";
+  st.textContent = "";
+  st.append(el("span", "spin"), el("span", "", "Läser … första gången för en webbplats kan det ta en stund."));
+  try {
+    const r = await fetch("/api/open?link=" + encodeURIComponent(link));
+    if (!r.ok) throw new Error((await r.text()).trim());
+    const { resource } = await r.json();
+    meta = await getJSON("/api/meta");
+    selected = resource;
+    st.hidden = true;
+    input.value = "";
+    buildTree();
+    show_();
+  } catch (e) {
+    st.className = "status err";
+    st.textContent = e.message;
+  } finally {
+    go.disabled = false;
+  }
+}
+
+(async () => {
+  meta = await getJSON("/api/meta");
+  if (meta.live) {
+    const form = document.getElementById("ask"), input = document.getElementById("link");
+    form.hidden = false;
+    form.onsubmit = e => { e.preventDefault(); openLink(); };
+    // Klistrar man in en länk visas den direkt.
+    input.addEventListener("paste", () => setTimeout(openLink, 0));
+    input.focus();
+  }
+  document.getElementById("meta").textContent = `${meta.tenant} · ögonblicksbild ${meta.snapshot}`;
+  const box = document.getElementById("person"), list = document.getElementById("people");
+  meta.users.forEach(u => { const o = el("option"); o.value = label(u); list.append(o); });
+  // Sökrutan: ett val ur listan väljer personen; tom ruta betyder alla.
+  const pick = () => {
+    const v = box.value.trim().toLowerCase();
+    const u = v && (meta.users.find(x => label(x).toLowerCase() === v)
+      || (m => m.length === 1 ? m[0] : null)(meta.users.filter(x => label(x).toLowerCase().includes(v))));
+    if (!v || u) { setPerson(u ? u.id : ""); show_(); }
+  };
+  box.addEventListener("change", pick);
+  box.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
+  document.getElementById("clear").onclick = () => { setPerson(""); show_(); box.focus(); };
+  document.getElementById("filter").oninput = buildTree;
+  // Valet kan följa med i adressen (#r=resurs&u=person), t.ex. i ett bokmärke.
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("r") && meta.resources.some(r => r.id === h.get("r"))) selected = h.get("r");
+  if (h.get("u")) setPerson(h.get("u"));
+  buildTree();
+  show_();
+})();
+</script>
+</body>
+</html>

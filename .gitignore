@@ -1,0 +1,6 @@
+bin/
+*.exe
+# Ögonblicksbilder från riktiga miljöer innehåller personuppgifter
+snapshot*.json
+snapshots/
+graph-raa*.json
