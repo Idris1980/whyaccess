@@ -51,3 +51,49 @@ func Inheritance(s *snapshot.Snapshot, r *snapshot.Resource) (*snapshot.Resource
 	root := permissionRoot(s, r)
 	return root, inheritDiff(s, root)
 }
+
+// Owners är de man kan fråga om en resurs i SharePoint: ägarna till
+// webbplatsens Microsoft 365-grupp (sure=true), annars de som har full
+// behörighet där. Är de för många för att vara till hjälp blir listan tom.
+func Owners(s *snapshot.Snapshot, r *snapshot.Resource) (owners []*snapshot.User, sure bool) {
+	const max = 4
+	if r.Kind.Azure() {
+		return nil, false
+	}
+	// Det översta stället med egna behörigheter säger vem som äger webbplatsen.
+	var at *snapshot.Resource
+	for p := r; p != nil; p = s.Resource(p.Parent) {
+		if len(p.Grants) > 0 {
+			at = p
+		}
+		if p.Parent == "" {
+			break
+		}
+	}
+	if at == nil {
+		return nil, false
+	}
+	pick := func(use func(principal string) bool) []*snapshot.User {
+		var out []*snapshot.User
+		seen := map[string]bool{}
+		for _, g := range at.Grants {
+			if g.Role != snapshot.RoleFull || snapshot.IsSpecial(g.Principal) || !use(g.Principal) {
+				continue
+			}
+			for _, id := range s.UsersUnder(g.Principal) {
+				if u := s.User(id); !seen[id] && !u.Guest && !u.Disabled {
+					seen[id] = true
+					out = append(out, u)
+				}
+			}
+		}
+		if len(out) > max {
+			return nil
+		}
+		return out
+	}
+	if o := pick(func(p string) bool { return strings.HasSuffix(p, "_o") }); len(o) > 0 {
+		return o, true
+	}
+	return pick(func(string) bool { return true }), false
+}

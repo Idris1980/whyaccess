@@ -232,7 +232,7 @@ func (b *spBuilder) identity(ctx context.Context, is gIdentitySet) (string, bool
 	case is.Group != nil && b.entraGr[is.Group.ID]:
 		// Webbplatsens ägare visas med Microsoft 365-gruppens id men betyder
 		// gruppens ägare, inte dess medlemmar.
-		if b.isM365(is.Group.ID) && isOwnersName(is.Group.DisplayName) {
+		if b.isM365(is.Group.ID) && b.meansOwners(is) {
 			return b.ownersGroup(ctx, is.Group.ID)
 		}
 		return is.Group.ID, true
@@ -283,9 +283,30 @@ func hasUniquePermissions(perms []gPermission) bool {
 	return true
 }
 
+// meansOwners säger om en Microsoft 365-grupp i en behörighet står för gruppens
+// ägare. Säkrast är inloggningsnamnet, som då slutar på _o. Annars avgör
+// visningsnamnet, som beror på webbplatsens språk: "Sälj Owners", "Ägare på Sälj".
+func (b *spBuilder) meansOwners(is gIdentitySet) bool {
+	if is.SiteUser != nil && strings.HasSuffix(strings.ToLower(is.SiteUser.LoginName), strings.ToLower(is.Group.ID)+"_o") {
+		return true
+	}
+	for _, g := range b.s.Groups {
+		// En grupp som själv heter så här är gruppen, inte dess ägare.
+		if g.ID == is.Group.ID && strings.EqualFold(strings.TrimSpace(g.Name), strings.TrimSpace(is.Group.DisplayName)) {
+			return false
+		}
+	}
+	return isOwnersName(is.Group.DisplayName)
+}
+
 func isOwnersName(name string) bool {
 	n := strings.ToLower(strings.TrimSpace(name))
-	return strings.HasSuffix(n, " owners") || strings.HasSuffix(n, " ägare")
+	for _, word := range []string{"owners", "ägare"} {
+		if strings.HasSuffix(n, " "+word) || strings.HasPrefix(n, word+" ") {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *spBuilder) isM365(groupID string) bool {

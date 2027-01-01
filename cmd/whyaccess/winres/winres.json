@@ -1,0 +1,5 @@
+{
+  "RT_GROUP_ICON": { "APP": { "0000": "icon.png" } },
+  "RT_MANIFEST": { "#1": { "0409": "app.manifest" } },
+  "RT_VERSION": { "#1": { "0000": { "fixed": { "file_version": "0.0.0.0", "product_version": "0.0.0.0" }, "info": { "0409": { "ProductName": "whyaccess", "FileDescription": "whyaccess", "OriginalFilename": "whyaccess.exe" } } } } }
+}

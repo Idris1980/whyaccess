@@ -26,6 +26,8 @@ type SharePointOptions struct {
 	REST bool
 	// Raw får Graphs råa behörighetssvar (för felsökning), om den inte är nil.
 	Raw io.Writer
+	// Progress får veta vilken webbplats som läses, om den inte är nil.
+	Progress func(done, total int, site string)
 }
 
 type spMember struct {
@@ -129,23 +131,26 @@ func SharePoint(ctx context.Context, cred azcore.TokenCredential, s *snapshot.Sn
 
 	sites := opts.Sites
 	if len(sites) == 0 {
-		found, err := getAll[struct {
-			WebURL string `json:"webUrl"`
-		}](ctx, g, graphBase+"/sites?search=*&$select=webUrl&$top=200")
+		found, err := FindSites(ctx, cred, s)
 		if err != nil {
-			return fmt.Errorf("kunde inte lista webbplatser: %w", err)
+			return err
 		}
-		for _, f := range found {
-			if fu, err := url.Parse(f.WebURL); err == nil && fu.Host == u.Host {
-				sites = append(sites, strings.TrimRight(f.WebURL, "/"))
-			}
+		for _, f := range found.Sites {
+			sites = append(sites, f.URL)
 		}
-		sort.Strings(sites)
+		s.Skipped = append(s.Skipped, found.Missing...)
+	}
+	me, err := Me(ctx, cred)
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(log, "  %d webbplatser att läsa\n", len(sites))
 
 	read := 0
-	for _, site := range sites {
+	for i, site := range sites {
+		if opts.Progress != nil {
+			opts.Progress(i, len(sites), site)
+		}
 		// Om en webbplats misslyckas tas allt den hann lägga till bort igen.
 		nRes, nGroups, nLinks := len(s.Resources), len(s.Groups), len(s.Links)
 		var err error
@@ -167,16 +172,39 @@ func SharePoint(ctx context.Context, cred azcore.TokenCredential, s *snapshot.Sn
 		switch {
 		case err == nil:
 			read++
+			// Den som inte är ägare får bara se en del av behörigheterna, utan
+			// att Graph säger till.
+			if hasFull(s, me.ID, b.siteID) || b.siteAdmin(ctx, b.siteID) {
+				SetSkipped(s, "", site, "")
+			} else {
+				SetSkipped(s, "", site, snapshot.SkipLimited)
+				fmt.Fprintln(log, "    bara delvis läst: kontot är inte ägare, så behörigheter och länkar kan saknas")
+			}
 		case errors.As(err, &he) && (he.Status == http.StatusForbidden || he.Status == http.StatusUnauthorized):
 			fmt.Fprintf(log, "  hoppar över %s: åtkomst nekad (%d) vid %s\n    SharePoint svarade: %s\n", site, he.Status, he.URL, he.Detail)
+			SetSkipped(s, "", site, snapshot.SkipDenied)
 		case errors.As(err, &he) && he.Status == http.StatusNotFound:
 			fmt.Fprintf(log, "  hoppar över %s: hittades inte\n", site)
+			SetSkipped(s, "", site, snapshot.SkipNotFound)
+		case errors.As(err, &he):
+			// T.ex. en låst webbplats. Resten ska ändå läsas.
+			fmt.Fprintf(log, "  hoppar över %s: %v\n", site, err)
+			SetSkipped(s, "", site, snapshot.SkipError)
 		default:
 			return fmt.Errorf("%s: %w", site, err)
 		}
 	}
 	fmt.Fprintf(log, "  %d webbplatser lästa, %d resurser, %d delningslänkar\n", read, len(s.Resources), len(s.Links))
 	return nil
+}
+
+// siteAdmin säger om kontot är administratör för webbplatsen. Går det inte att
+// läsa räknas svaret som nej.
+func (b *spBuilder) siteAdmin(ctx context.Context, siteURL string) bool {
+	var me struct {
+		IsSiteAdmin bool `json:"IsSiteAdmin"`
+	}
+	return b.sp.get(ctx, siteURL+"/_api/web/currentuser?$select=IsSiteAdmin", &me) == nil && me.IsSiteAdmin
 }
 
 func (b *spBuilder) site(ctx context.Context, siteURL string) error {

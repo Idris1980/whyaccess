@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whyaccess</title>
+<link rel="icon" href="/icon.png">
 <style>
 :root {
   --bg: #f4f6f9; --panel: #ffffff; --panel-2: #f8f9fb; --text: #18202b; --muted: #5d6878; --faint: #8a94a3;
@@ -153,6 +154,61 @@ td .connector { padding: 0 3px; }
 .flags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .ways { color: var(--muted); font-size: 13px; }
 
+/* Titta här först */
+.navbtn { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.navbtn:hover { background: var(--accent-soft); color: var(--accent); }
+.finding { display: flex; gap: 14px; border-left: 5px solid var(--v); }
+.finding .num { width: 28px; height: 28px; border-radius: 50%; background: var(--vs); color: var(--v); font-size: 13px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.finding .body { flex: 1; min-width: 0; }
+.finding .linkbtn { font-size: 16px; overflow-wrap: anywhere; }
+.finding .where { color: var(--faint); font-size: 13px; margin-top: 1px; }
+.finding ul { margin: 8px 0; padding-left: 18px; color: var(--muted); }
+.finding .ask-who { padding: 8px 12px; background: var(--panel-2); border-radius: 8px; font-size: 14px; }
+.v-bad { --v: var(--bad); --vs: var(--bad-soft); }
+
+/* Programmet: inloggning, val och inläsning */
+body.front .layout { grid-template-columns: 1fr; }
+body.front aside, body.front .person, body.front #ask, body.front #status { display: none; }
+body.front .wrap { max-width: 640px; margin: 4vh auto 0; }
+.front-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 30px 34px; box-shadow: var(--shadow); }
+.front-card > p { color: var(--muted); margin: 6px 0 0; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 650; padding: 12px 22px; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .primary, .ask button { color: #0f1318 !important; } }
+.primary:hover { filter: brightness(1.07); }
+.primary:disabled { opacity: .5; cursor: default; }
+.primary.wide { width: 100%; margin-top: 22px; font-size: 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.row .navbtn { flex: 1; }
+.front-card details { margin-top: 18px; border-top: 1px solid var(--line-2); padding-top: 14px; }
+.front-card summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; }
+.field { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.field input { display: block; width: 100%; margin-top: 4px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; }
+.field small { display: block; font-weight: 400; color: var(--muted); margin-top: 3px; }
+.safe { color: var(--muted); font-size: 13px; text-align: center; margin-top: 16px; }
+.alert { border-radius: 10px; padding: 11px 14px; margin: 0 0 16px; background: var(--bad-soft); color: var(--bad); font-size: 14px; overflow-wrap: anywhere; }
+.who-in { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; margin: 16px 0; }
+.who-in .avatar { width: 36px; height: 36px; font-size: 13px; }
+.who-in div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.who-in small { display: block; color: var(--muted); }
+.checks { border: 1px solid var(--line); border-radius: 10px; max-height: 38vh; overflow: auto; margin-top: 8px; }
+.checks label { display: flex; align-items: center; gap: 11px; padding: 9px 14px; border-bottom: 1px solid var(--line-2); cursor: pointer; }
+.checks label:last-child { border-bottom: 0; }
+.checks label:hover { background: var(--accent-soft); }
+.checks input, .single input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+.checks span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checks small { color: var(--faint); margin-left: 8px; }
+.single { display: flex; gap: 11px; align-items: center; margin: 14px 0 0 14px; cursor: pointer; }
+.bar { height: 9px; border-radius: 999px; background: var(--no-soft); overflow: hidden; margin: 20px 0 8px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+.bar.wait i { width: 30%; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+.code { font-size: 28px; font-weight: 700; letter-spacing: .12em; }
+.missing { border-left: 5px solid var(--warn); }
+.missing ul, .front-card .notes { margin: 0; padding-left: 20px; color: var(--muted); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.tools .navbtn { font-weight: 500; }
+.navbtn.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
 /* Klistra in en länk */
 .ask { display: flex; gap: 10px; margin-bottom: 8px; }
 .ask input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; box-shadow: var(--shadow); }
@@ -186,6 +242,12 @@ td .connector { padding: 0 3px; }
     <h1>whyaccess</h1>
   </div>
   <span class="meta" id="meta"></span>
+  <button id="review" class="navbtn" type="button" hidden>Titta här först</button>
+  <div class="tools" id="tools" hidden>
+    <button id="choose" class="navbtn" type="button">Läs in igen</button>
+    <button id="save" class="navbtn" type="button">Spara</button>
+    <button id="reset" class="navbtn" type="button">Byt konto</button>
+  </div>
   <div class="person">
     <label for="person">Person</label>
     <div class="pick">
@@ -210,7 +272,9 @@ td .connector { padding: 0 3px; }
       <button id="go" type="submit">Visa</button>
     </form>
     <div class="status" id="status" hidden></div>
+    <div id="front" hidden></div>
     <div id="out"></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
   </div></main>
 </div>
 <script>
@@ -358,6 +422,7 @@ function cutList(items) {
 }
 
 function buildTree() {
+  document.getElementById("review").hidden = !meta.resources.length;
   const byParent = {};
   meta.resources.forEach(r => (byParent[r.parent || ""] ||= []).push(r));
   Object.values(byParent).forEach(a => a.sort((x, y) => (x.kind === "folder") === (y.kind === "folder") ? x.name.localeCompare(y.name, "sv") : (x.kind === "folder" ? -1 : 1)));
@@ -392,7 +457,20 @@ function buildTree() {
 
 async function show_() {
   const out = document.getElementById("out");
-  if (!selected) { placeholder(out); return; }
+  if (!selected) {
+    if (!meta.resources.length) { placeholder(out); return; }
+    history.replaceState(null, "", location.pathname);
+    try {
+      const v = await getJSON("/api/review");
+      if (selected) return; // något annat valdes under tiden
+      out.textContent = "";
+      renderReview(out, v, 10);
+    } catch (e) {
+      out.textContent = "";
+      out.append(el("p", "empty", "Något gick fel: " + e.message));
+    }
+    return;
+  }
   const user = personId;
   const h = new URLSearchParams({ r: selected });
   if (user) h.set("u", user);
@@ -460,6 +538,43 @@ function renderExplain(out, v) {
   }
 }
 
+// Listan över åtkomster som är värda en titt. Klick visar hela förklaringen.
+function renderReview(out, v, top) {
+  out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot), el("p", "", v.summary));
+  if (v.missing.length) {
+    const card = el("div", "card missing");
+    const ul = el("ul");
+    v.missing.forEach(m => ul.append(el("li", "", m)));
+    card.append(el("h3", "", "Det här är inte kontrollerat"), ul);
+    out.append(card);
+  }
+  v.items.slice(0, top).forEach((it, i) => {
+    const card = el("div", "card finding " + { high: "v-bad", medium: "v-warn", low: "v-no" }[it.level]);
+    card.append(el("span", "num", String(i + 1)));
+    const body = el("div", "body");
+    const b = el("button", "linkbtn", it.title);
+    b.title = "Visa varför";
+    b.onclick = () => { selected = it.resource; setPerson(it.user || ""); buildTree(); show_(); scrollTo(0, 0); };
+    body.append(b);
+    if (it.where) body.append(el("div", "where", it.where));
+    const ul = el("ul");
+    it.reasons.forEach(r => ul.append(el("li", "", r)));
+    body.append(ul, el("div", "ask-who", it.ask));
+    card.append(body);
+    out.append(card);
+  });
+  if (v.items.length > top) {
+    const b = el("button", "navbtn", `Visa alla ${v.items.length}`);
+    b.onclick = () => { out.textContent = ""; renderReview(out, v, v.items.length); };
+    out.append(b);
+  }
+  const card = el("div", "card");
+  const ul = el("ul", "notes");
+  v.notes.forEach(n => ul.append(el("li", "", n)));
+  card.append(el("h3", "", "Att tänka på"), ul);
+  out.append(card);
+}
+
 function renderWho(out, v) {
   out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot));
   const n = v.firm.length, l = v.viaLink.length, e = (v.eligible || []).length;
@@ -470,8 +585,10 @@ function renderWho(out, v) {
     d.append(el("b", "", String(x)), el("span", "", t));
     tiles.append(d);
   });
-  const kind = n ? "yes" : (l || e ? "cond" : "no");
-  const title = n ? (n === 1 ? "1 person kommer åt" : `${n} personer kommer åt`) : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
+  // Fler än de med fast åtkomst kan komma in: då är det inte grönt.
+  const kind = l || e ? "cond" : (n ? "yes" : "no");
+  const fixed = n === 1 ? "1 person kommer åt" : `${n} personer kommer åt`;
+  const title = n ? fixed + (l ? `. ${l} till kan komma in med länk` : e ? `. ${e} till kan slå på åtkomst` : "") : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
   // Rutorna med antal behövs bara när det finns mer än fast åtkomst.
   out.append(verdictCard(kind, title, (v.summary || []).filter(s => !/^(\d+ person|Ingen har fast|.* till kan komma åt)/.test(s)), l || e ? tiles : null));
   if (v.diff) out.append(diffCard(v.diff));
@@ -517,10 +634,9 @@ function renderWho(out, v) {
 }
 
 // En inklistrad länk: läs webbplatsen (första gången) och visa resursen.
-async function openLink() {
-  const input = document.getElementById("link"), go = document.getElementById("go"), st = document.getElementById("status");
+async function openLink(input, go, st) {
   const link = input.value.trim();
-  if (!link) return;
+  if (!link || go.disabled) return;
   go.disabled = true;
   st.hidden = false;
   st.className = "status";
@@ -530,12 +646,10 @@ async function openLink() {
     const r = await fetch("/api/open?link=" + encodeURIComponent(link));
     if (!r.ok) throw new Error((await r.text()).trim());
     const { resource } = await r.json();
-    meta = await getJSON("/api/meta");
-    selected = resource;
     st.hidden = true;
     input.value = "";
-    buildTree();
-    show_();
+    if (meta.resources.some(x => x.id === resource)) { selected = resource; buildTree(); show_(); }
+    else { await refresh(true); selected = resource; buildTree(); show_(); }
   } catch (e) {
     st.className = "status err";
     st.textContent = e.message;
@@ -544,19 +658,234 @@ async function openLink() {
   }
 }
 
-(async () => {
-  meta = await getJSON("/api/meta");
-  if (meta.live) {
-    const form = document.getElementById("ask"), input = document.getElementById("link");
-    form.hidden = false;
-    form.onsubmit = e => { e.preventDefault(); openLink(); };
-    // Klistrar man in en länk visas den direkt.
-    input.addEventListener("paste", () => setTimeout(openLink, 0));
-    input.focus();
+async function act(action, body) {
+  const r = await fetch("/api/do/" + action, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body || {}) });
+  if (!r.ok) throw new Error((await r.text()).trim());
+}
+const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
+
+// Programmets egna skärmar. Läget kommer från programmet och ritas om när det ändras.
+let app = null, loaded = -1, typed = {}, unpicked = new Set(), siteFilter = "", localError = "";
+function attempt(action, body) {
+  localError = "";
+  return act(action, body).catch(e => { localError = e.message; drawFront(); });
+}
+function field(key, title, hint, ph) {
+  const l = el("label", "field", title), i = el("input");
+  i.value = typed[key] ?? app[key]; i.placeholder = ph; i.autocomplete = "off"; i.spellcheck = false;
+  i.oninput = () => { typed[key] = i.value; };
+  l.append(i, el("small", "", hint));
+  return l;
+}
+const loginBody = () => ({ tenant: typed.tenant ?? app.tenant, client: typed.client ?? app.client });
+function approvalHelp(open) {
+  const d = el("details");
+  d.open = open;
+  d.append(el("summary", "", "Står det \"Need admin approval\" eller \"Administratörens godkännande krävs\"?"));
+  d.append(el("p", "", "Första gången i en organisation måste en Global administratör godkänna appen. Det görs en gång och gäller sedan alla."));
+  const row = el("div", "row");
+  row.append(button("navbtn", "Öppna godkännandet som administratör", () => attempt("consent", loginBody())));
+  d.append(row, el("p", "hint", "Logga sedan in här igen med ditt vanliga konto."));
+  return d;
+}
+function account() {
+  const w = el("div", "who-in"), d = el("div");
+  d.append(el("b", "", app.name || app.upn), el("small", "", app.upn + (app.org ? " · " + app.org : "")));
+  w.append(el("span", "avatar", initials(app.name || app.upn)), d, button("navbtn", "Byt konto", () => attempt("reset")));
+  return w;
+}
+function drawFront() {
+  const front = document.getElementById("front");
+  const on = app.phase !== "ready";
+  document.body.classList.toggle("front", on);
+  front.hidden = !on;
+  document.getElementById("out").hidden = on;
+  document.getElementById("tools").hidden = on;
+  if (on) document.getElementById("review").hidden = true;
+  front.textContent = "";
+  if (!on) return;
+  const c = el("div", "front-card");
+  const err = localError || app.error;
+  if (err) { const a = el("div", "alert", err); a.setAttribute("role", "alert"); c.append(a); }
+  ({ start: drawStart, login: drawLogin, working: drawWorking, sites: drawSites })[app.phase](c, err);
+  front.append(c);
+  if (app.phase === "start") front.append(el("div", "safe", "Programmet ändrar ingenting. Allt som läses stannar på den här datorn."));
+}
+function drawStart(c, err) {
+  c.append(el("h2", "", "Vem kommer åt vad och varför?"),
+    el("p", "", "Logga in, välj webbplatser och se vilka åtkomster som är värda en titt."),
+    button("primary wide", "Logga in med Microsoft", () => attempt("login", loginBody())));
+  const row = el("div", "row");
+  row.append(button("navbtn", "Öppna en sparad genomgång", () => document.getElementById("file").click()),
+    button("navbtn", "Prova med ett påhittat företag", () => attempt("demo")));
+  c.append(row);
+  if (/godkän/.test(err)) c.append(approvalHelp(true));
+  const d = el("details");
+  d.open = !!(app.needClient || (typed.tenant ?? app.tenant) || (typed.client ?? app.client));
+  d.append(el("summary", "", "Fler val"),
+    field("tenant", "Organisation", "Lämna tomt för att använda kontots egen organisation.", "contoso.onmicrosoft.com"),
+    field("client", "Program-id", "Bara om du har en egen appregistrering.", app.needClient ? "krävs i den här versionen" : "lämna tomt"));
+  c.append(d);
+}
+function drawLogin(c) {
+  c.append(el("h2", "", "Logga in i webbläsaren"));
+  if (app.code) {
+    c.append(el("p", "", "Gå till " + app.code.url + " och skriv koden:"), el("p", "code", app.code.code));
+  } else {
+    c.append(el("p", "", "En flik från Microsoft har öppnats. Välj kontot du vill använda och kom sedan tillbaka hit."));
   }
-  document.getElementById("meta").textContent = `${meta.tenant} · ögonblicksbild ${meta.snapshot}`;
-  const box = document.getElementById("person"), list = document.getElementById("people");
+  c.append(bar(0, 0));
+  const row = el("div", "row");
+  row.append(button("navbtn", "Avbryt", () => attempt("cancel")));
+  c.append(row, approvalHelp(false));
+}
+function bar(done, total) {
+  const b = el("div", "bar" + (total ? "" : " wait")), i = el("i");
+  b.setAttribute("role", "progressbar");
+  if (total) { i.style.width = Math.max(4, 100 * done / total) + "%"; b.setAttribute("aria-valuenow", String(Math.round(100 * done / total))); }
+  b.append(i);
+  return b;
+}
+function drawWorking(c) {
+  c.append(el("h2", "", app.message + " …"), el("p", "", "Inget ändras. Det kan ta en stund i en stor organisation."));
+  if (app.name || app.upn) c.append(account());
+  c.append(bar(app.done, app.total));
+  if (app.total) c.append(el("div", "hint", `${app.done} av ${app.total} webbplatser klara`));
+  const row = el("div", "row");
+  row.append(button("navbtn", "Avbryt", () => attempt("cancel")));
+  c.append(row);
+}
+function drawSites(c) {
+  c.append(el("h2", "", "Vad vill du kontrollera?"), account());
+  const count = () => app.sites.filter(s => !unpicked.has(s.url)).length;
+  const go = button("primary wide", "", () => attempt("read", { sites: app.sites.filter(s => !unpicked.has(s.url)).map(s => s.url), azure: azure.checked }));
+  const azure = el("input");
+  const update = () => {
+    const n = count();
+    go.textContent = n ? (n === 1 ? "Läs in 1 webbplats" : `Läs in ${n} webbplatser`) + (azure.checked ? " och Azure" : "") : (azure.checked ? "Läs in Azure" : "Välj minst en webbplats");
+    go.disabled = !n && !azure.checked;
+    all.textContent = n === app.sites.length ? "Välj ingen" : "Välj alla";
+  };
+  const all = button("linkbtn", "", () => {
+    const none = count() === app.sites.length;
+    app.sites.forEach(s => none ? unpicked.add(s.url) : unpicked.delete(s.url));
+    list(); update();
+  });
+  const head = el("div", "row");
+  const t = el("b", "", "Webbplatser"); t.style.flex = "1";
+  head.append(t, all);
+  c.append(head);
+  const box = el("div", "checks");
+  const list = () => {
+    box.textContent = "";
+    app.sites.filter(s => (s.name + s.url).toLowerCase().includes(siteFilter.toLowerCase())).forEach(s => {
+      const l = el("label"), i = el("input"), n = el("span", "", s.name);
+      i.type = "checkbox"; i.checked = !unpicked.has(s.url);
+      i.onchange = () => { i.checked ? unpicked.delete(s.url) : unpicked.add(s.url); update(); };
+      n.append(el("small", "", s.url.replace(/^https:\/\/[^/]+/, "") || "startwebbplatsen"));
+      l.title = s.url;
+      l.append(i, n);
+      if (s.read) l.append(pill("läst", "add"));
+      box.append(l);
+    });
+    if (!box.children.length) box.append(el("p", "hint", "Inga webbplatser."));
+  };
+  if (app.sites.length > 12) {
+    const q = el("label", "field", ""), i = el("input");
+    i.type = "search"; i.placeholder = "Sök webbplats"; i.value = siteFilter; i.setAttribute("aria-label", "Sök webbplats");
+    i.oninput = () => { siteFilter = i.value; list(); };
+    q.append(i); c.append(q);
+  }
+  c.append(box);
+  const az = el("label", "single");
+  azure.type = "checkbox"; azure.checked = typed.azure ?? app.azure;
+  azure.onchange = () => { typed.azure = azure.checked; update(); };
+  az.append(azure, el("span", "", "Ta med roller i Azure"));
+  c.append(az, go);
+  const f = el("form", "ask"), i = el("input");
+  i.type = "url"; i.placeholder = "… eller klistra in länken till en enda fil eller mapp"; i.setAttribute("aria-label", "Länk");
+  const b = el("button", "", "Visa"), st = el("div", "status");
+  b.type = "submit"; f.style.marginTop = "18px";
+  f.onsubmit = e => { e.preventDefault(); openLink(i, b, st); };
+  f.append(i, b); c.append(f, st);
+  if (app.missing.length) {
+    const ul = el("ul", "notes");
+    app.missing.forEach(m => ul.append(el("li", "", m)));
+    c.append(el("div", "section-title", "Går inte att läsa med det här kontot"), ul);
+  }
+  if (meta && meta.resources.length) {
+    const r = el("div", "row");
+    r.append(button("navbtn", "Tillbaka till resultatet", () => attempt("show")));
+    c.append(r);
+  }
+  list(); update();
+}
+
+// refresh hämtar det som är inläst och visar det.
+async function refresh(keep) {
+  meta = await getJSON("/api/meta");
+  document.getElementById("meta").textContent = meta.tenant ? `${meta.tenant} · ${meta.app ? "läst" : "ögonblicksbild"} ${meta.snapshot}` : "";
+  const list = document.getElementById("people");
+  list.textContent = "";
   meta.users.forEach(u => { const o = el("option"); o.value = label(u); list.append(o); });
+  if (!keep || !meta.resources.some(r => r.id === selected)) selected = null;
+  setPerson(keep ? personId : "");
+}
+
+async function onState(st) {
+  const before = app;
+  app = st;
+  if (st.phase !== (before && before.phase)) localError = "";
+  document.getElementById("ask").hidden = !st.signedIn;
+  document.getElementById("reset").textContent = st.signedIn ? "Byt konto" : "Börja om";
+  document.getElementById("choose").hidden = !st.signedIn;
+  if (st.loaded !== loaded) {
+    const first = loaded === -1;
+    loaded = st.loaded;
+    await refresh(true);
+    if (first) readHash();
+    if (app === st && st.phase === "ready") { drawFront(); buildTree(); show_(); return; }
+    // Inget från förra kontot ska ligga kvar.
+    document.getElementById("out").textContent = "";
+    buildTree();
+  }
+  if (app !== st) return;
+  drawFront();
+  if (st.phase === "ready") { buildTree(); if (!before || before.phase !== "ready") show_(); }
+}
+
+// Valet kan följa med i adressen (#r=resurs&u=person), t.ex. i ett bokmärke.
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("r") && meta.resources.some(r => r.id === h.get("r"))) selected = h.get("r");
+  if (h.get("u")) setPerson(h.get("u"));
+}
+
+function startApp() {
+  document.getElementById("choose").onclick = () => attempt("choose");
+  document.getElementById("save").onclick = () => {
+    if (confirm("Filen innehåller namn på riktiga personer och vad de kommer åt. Den sparas bland dina hämtade filer. Dela den inte i onödan.")) location.href = "/api/save";
+  };
+  document.getElementById("reset").onclick = () => attempt("reset");
+  const file = document.getElementById("file");
+  file.onchange = async () => {
+    const f = file.files[0];
+    file.value = "";
+    if (f) attempt("load", await f.text());
+  };
+  const es = new EventSource("/api/events");
+  let queue = Promise.resolve();
+  es.onmessage = e => { const st = JSON.parse(e.data); queue = queue.then(() => onState(st)).catch(console.error); };
+  es.onerror = () => {
+    es.close();
+    document.body.textContent = "";
+    document.body.append(el("p", "empty", "whyaccess är avslutat. Stäng fönstret och starta programmet igen."));
+  };
+}
+
+(async () => {
+  await refresh(false);
+  const box = document.getElementById("person");
   // Sökrutan: ett val ur listan väljer personen; tom ruta betyder alla.
   const pick = () => {
     const v = box.value.trim().toLowerCase();
@@ -568,10 +897,14 @@ async function openLink() {
   box.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
   document.getElementById("clear").onclick = () => { setPerson(""); show_(); box.focus(); };
   document.getElementById("filter").oninput = buildTree;
-  // Valet kan följa med i adressen (#r=resurs&u=person), t.ex. i ett bokmärke.
-  const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("r") && meta.resources.some(r => r.id === h.get("r"))) selected = h.get("r");
-  if (h.get("u")) setPerson(h.get("u"));
+  document.getElementById("review").onclick = () => { selected = null; setPerson(""); buildTree(); show_(); };
+  const form = document.getElementById("ask"), input = document.getElementById("link");
+  const open = () => openLink(input, document.getElementById("go"), document.getElementById("status"));
+  form.onsubmit = e => { e.preventDefault(); open(); };
+  // Klistrar man in en länk visas den direkt.
+  input.addEventListener("paste", () => setTimeout(open, 0));
+  if (meta.app) { startApp(); return; }
+  readHash();
   buildTree();
   show_();
 })();

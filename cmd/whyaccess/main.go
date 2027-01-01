@@ -29,13 +29,14 @@ Användning:
                     [-azure] [-subscription ID] [-audit] [-device]
   whyaccess explain -snapshot FIL -user VEM -resource VAD
   whyaccess who     -snapshot FIL -resource VAD
+  whyaccess review  -snapshot FIL [-top ANTAL]
   whyaccess serve   -snapshot FIL
 
-start    det enklaste sättet: loggar in, läser användare och grupper och
-         öppnar webbsidan. Klistra in länken till en fil, mapp eller
-         webbplats och välj person. Webbplatsen läses när den behövs.
-         Första gången frågar programmet efter miljö och program-id och
-         sparar dem till nästa gång.
+start    öppnar programmet i ett eget fönster, samma sak som att dubbelklicka
+         på filen. Där loggar man in, väljer webbplatser och ser resultatet.
+  -tenant    organisationen som föreslås (sparas till nästa gång)
+  -client    program-id för en egen appregistrering (sparas)
+  -device    logga in med kod, om webbläsaren inte kan öppnas härifrån
 
 collect  läser (ändrar aldrig) användare, grupper och SharePoint från
          Microsoft 365, och om man vill rollerna i Azure, och sparar en
@@ -65,6 +66,11 @@ collect  läser (ändrar aldrig) användare, grupper och SharePoint från
 
 who      listar alla som kommer åt något, och hur.
 
+review   listar åtkomsterna som är värda att titta på först: länkar för vem
+         som helst, gäster, stora grupper, gamla delningar och avstängda
+         konton. Säger också vem man kan fråga.
+  -top       hur många som visas (standard 10, 0 visar alla)
+
 serve    öppnar en webbsida på den här datorn där man väljer person och
          resurs och ser vägarna. Inget skickas någonstans.
 
@@ -80,17 +86,19 @@ Exempel:
 
 func main() {
 	if len(os.Args) < 2 {
-		os.Exit(runStart(nil, true))
+		os.Exit(runApp(nil, true))
 	}
 	switch os.Args[1] {
 	case "start":
-		os.Exit(runStart(os.Args[2:], false))
+		os.Exit(runApp(os.Args[2:], false))
 	case "explain":
 		os.Exit(runExplain(os.Args[2:]))
 	case "collect":
 		os.Exit(runCollect(os.Args[2:]))
 	case "who":
 		os.Exit(runWho(os.Args[2:]))
+	case "review":
+		os.Exit(runReview(os.Args[2:]))
 	case "serve":
 		os.Exit(runServe(os.Args[2:]))
 	case "help", "-h", "--help":
@@ -164,6 +172,29 @@ func runWho(args []string) int {
 		return 1
 	}
 	if err := sv.Who(os.Stdout, s, t, all); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func runReview(args []string) int {
+	fs := flag.NewFlagSet("review", flag.ContinueOnError)
+	snapPath := fs.String("snapshot", "", "ögonblicksbild (JSON)")
+	top := fs.Int("top", 10, "hur många som visas (0 = alla)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *snapPath == "" {
+		usage(os.Stderr)
+		return 2
+	}
+	s, err := snapshot.Load(*snapPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := sv.Review(os.Stdout, s, engine.Review(s), *top); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

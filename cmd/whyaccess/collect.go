@@ -42,7 +42,9 @@ func runCollect(args []string) int {
 		return 2
 	}
 
-	cred, err := newCredential(*tenant, *client, *device)
+	cred, err := newCredential(*tenant, *client, *device, func(url, code string) {
+		fmt.Fprintf(os.Stderr, "Gå till %s och skriv koden %s\n", url, code)
+	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -66,6 +68,7 @@ func runCollect(args []string) int {
 	if !*noSP {
 		fmt.Fprintln(os.Stderr, "SharePoint:")
 		opts := collect.SharePointOptions{Sites: sites, REST: *rest}
+		s.Partial = len(sites) > 0
 		if *rawPath != "" {
 			f, err := os.Create(*rawPath)
 			if err != nil {
@@ -135,7 +138,7 @@ func runCollect(args []string) int {
 // newCredential loggar in som en person, i webbläsaren eller med kod.
 // Utan tenant loggar man in i den organisation kontot hör till; det kräver
 // en app som är öppen för alla organisationer.
-func newCredential(tenant, client string, device bool) (azcore.TokenCredential, error) {
+func newCredential(tenant, client string, device bool, showCode func(url, code string)) (azcore.TokenCredential, error) {
 	if tenant == "" {
 		tenant = "organizations"
 	}
@@ -144,7 +147,7 @@ func newCredential(tenant, client string, device bool) (azcore.TokenCredential, 
 			TenantID: tenant,
 			ClientID: client,
 			UserPrompt: func(_ context.Context, m azidentity.DeviceCodeMessage) error {
-				fmt.Fprintf(os.Stderr, "Gå till %s och skriv koden %s\n", m.VerificationURL, m.UserCode)
+				showCode(m.VerificationURL, m.UserCode)
 				return nil
 			},
 		})

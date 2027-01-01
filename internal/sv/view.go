@@ -72,7 +72,7 @@ type WhoView struct {
 }
 
 func snapshotLine(s *snapshot.Snapshot) string {
-	return fmt.Sprintf("ögonblicksbild av %s, %s", s.Tenant, s.TakenAt.Format("2006-01-02 15:04"))
+	return fmt.Sprintf("ögonblicksbild av %s, %s", s.Tenant, TakenAt(s))
 }
 
 // capture kör en utskriftsfunktion och ger tillbaka raderna utan indrag.

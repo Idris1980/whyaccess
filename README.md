@@ -39,8 +39,9 @@ Frågan ”varför kommer den här personen åt det här?” tar ofta timmar att
   - vem som lade någon i en grupp, eller om det var synken från lokala AD (Entra)
   - vem som gav en roll i Azure (det sparas på rollen och läses alltid; aktivitetsloggen fyller i det som saknas)
 - **`who`** – alla som kommer åt en resurs, med behörighet och kortaste väg
+- **`review`** – ”Titta här först”: åtkomsterna som är värda en fråga, viktigast först. Länkar för vem som helst, gäster, grupper som når halva organisationen, delningar äldre än ett år, ständiga ägarroller i Azure och avstängda konton. Varje punkt säger varför den är med och vem man kan fråga
 - **`serve`** – en webbsida på den egna datorn (127.0.0.1) med träd, personval och vägarna som en kedja av rutor
-- **`whyaccess`** (utan något efter) – loggar in och öppnar webbsidan; klistra in en länk och välj person, så läses bara det som behövs
+- **`whyaccess`** (utan något efter) – programmet i ett eget fönster: logga in, välj webbplatser och se resultatet. Det går också att klistra in en länk till en enda fil
 - **`collect`** – läser en ögonblicksbild från Microsoft 365: användare, grupper, SharePoint-webbplatser, bibliotek, mappar, filer och delningslänkar, och med `-azure` även rollerna i Azure
 
 ## Kom igång
@@ -58,21 +59,21 @@ Ingen installation och ingen egen appregistrering behövs.
 
 **1. Ladda ner.** Under [Releases](https://github.com/Idris1980/whyaccess/releases), ta `whyaccess-windows-amd64.exe` under den senaste versionen. Filen är hela programmet. (Det finns också versioner för macOS och Linux.)
 
-**2. Starta.** Dubbelklicka på filen. Programmet är inte kodsignerat, så Windows varnar första gången: *Mer info* → *Kör ändå*. Ett fönster öppnas; det ska vara öppet så länge du använder programmet.
+**2. Starta.** Dubbelklicka på filen. Programmet är inte kodsignerat, så Windows varnar första gången: *Mer info* → *Kör ändå*. whyaccess öppnas i ett eget fönster. Vill du bara titta först, välj *Prova med ett påhittat företag*.
 
-**3. Logga in.** Webbläsaren öppnar Microsofts inloggning. Logga in med ditt jobbkonto.
+**3. Logga in.** Klicka på *Logga in med Microsoft*. Webbläsaren öppnar Microsofts inloggning, där du väljer konto. Gå sedan tillbaka till fönstret. Hör kontot till flera organisationer skriver du vilken det gäller under *Fler val*.
 
-**4. Godkänn appen – bara första gången i organisationen.** Microsoft visar *whyaccess* från *idrisaltun.com*, vilka läsbehörigheter appen ber om och en länk till [integritetspolicyn](https://idrisaltun.com/whyaccess/integritet/).
+**4. Godkänn appen, bara första gången i organisationen.** Microsoft visar *whyaccess* från *idrisaltun.com*, vilka läsbehörigheter appen ber om och en länk till [integritetspolicyn](https://idrisaltun.com/whyaccess/integritet/).
 - Är du Global administratör: kryssa i *Godkänn för organisationens räkning* och klicka *Godkänn*. Då slipper alla andra i organisationen rutan.
-- Annars får du beskedet att en administratör måste godkänna. Be en Global administratör göra steg 1–4 en gång.
+- Annars får du beskedet att en administratör måste godkänna. Klicka på frågan om godkännande i fönstret och sedan *Öppna godkännandet som administratör*. En Global administratör loggar in där en gång. Logga sedan in som vanligt med ditt eget konto.
 
-**5. Klistra in en länk.** Webbsidan öppnas av sig själv. I SharePoint: de tre punkterna vid filen eller mappen → *Kopiera länk*, och klistra in den i rutan överst. Adressen från webbläsarens adressfält fungerar också. Första gången läses webbplatsen in, det tar några sekunder.
+**5. Välj vad som ska läsas.** Programmet visar webbplatserna kontot ser. Det visar också vilka grupper som har en webbplats kontot inte kommer åt. Undrar du bara över en fil klistrar du in länken till den i stället.
 
-**6. Välj person.** Utan person visas alla som kommer åt, med kortaste väg. Skriv ett namn i rutan *Person* för att se alla vägar för just den personen och vad som stänger varje väg.
+**6. Titta på listan.** *Titta här först* visar åtkomsterna som är värda en fråga och vad som inte är kontrollerat. Klicka på en punkt för att se alla som kommer åt. Klicka på ett namn för att se alla vägar för just den personen och vad som stänger varje väg.
 
-**7. Gör ändringen där den ska göras.** whyaccess ändrar ingenting själv, men säger var ändringen görs: i Entra, i SharePoint eller i lokala AD. Vill du se att vägen är borta: starta programmet igen och klistra in samma länk.
+**7. Gör ändringen där den ska göras.** whyaccess ändrar ingenting själv, men säger var ändringen görs: i Entra, i SharePoint eller i lokala AD. Klicka sedan på *Läs in igen* för att se att vägen är borta.
 
-**8. Stäng fönstret** när du är klar. Allt som lästs försvinner.
+**8. Stäng fönstret** när du är klar. Då avslutas programmet och allt som lästs försvinner. Vill du behålla det klickar du på *Spara* först.
 
 **Mer, från PowerShell**
 
@@ -81,7 +82,7 @@ cd $HOME\Downloads
 .\whyaccess-windows-amd64.exe start -azure
 ```
 
-tar med roller i Azure. Vem som delade filer kommer ur Purview, som kräver en sökning:
+Azure finns också som en kryssruta i fönstret. Vem som delade filer kommer ur Purview, som kräver en sökning:
 
 ```
 .\whyaccess-windows-amd64.exe collect -audit -out snapshot.json
@@ -107,12 +108,19 @@ go build -o bin/whyaccess.exe ./cmd/whyaccess
 go test ./...
 ```
 
+Ikonen och Windows-manifestet ligger i `cmd/whyaccess/winres`. Ändras de byggs `.syso`-filerna om därifrån, i mappen `cmd/whyaccess`:
+
+```
+go run github.com/tc-hib/go-winres@v0.3.3 make --arch amd64,arm64
+```
+
 ## Prova utan Microsoft 365
 
 `testdata/exempelbolaget.json` är ett påhittat företag (Exempelbolaget AB) med planterade fel:
 
 ```
 .\bin\whyaccess.exe explain -snapshot testdata\exempelbolaget.json -user erik -resource budget
+.\bin\whyaccess.exe review  -snapshot testdata\exempelbolaget.json
 .\bin\whyaccess.exe who     -snapshot testdata\exempelbolaget.json -resource lonelista
 .\bin\whyaccess.exe explain -snapshot testdata\exempelbolaget.json -user sara -resource kv-ekonomi
 .\bin\whyaccess.exe serve   -snapshot testdata\exempelbolaget.json
@@ -141,11 +149,11 @@ Inga hemliga nycklar och inga skrivbehörigheter. Appen gör bara det inloggade 
 .\bin\whyaccess.exe
 ```
 
-Med en färdig release loggar programmet in direkt i den organisation kontot hör till. Har du byggt det själv frågar det första gången efter miljön (domän, t.ex. `contoso.onmicrosoft.com`, eller katalog-id) och din egen apps program-id, och sparar dem till nästa gång. Sedan läser det användare och grupper och öppnar webbsidan.
+Programmet öppnas i ett eget fönster i Edge eller Chrome, utan flikar och adressfält. Finns ingen av dem blir det en vanlig flik. Med en färdig release loggar man in direkt i den organisation kontot hör till. Har du byggt det själv skriver du organisationen (domän, t.ex. `contoso.onmicrosoft.com`, eller katalog-id) och din egen apps program-id under *Fler val*. De sparas till nästa gång.
 
-På webbsidan klistrar man in länken till filen, mappen eller webbplatsen man undrar över – adressen i webbläsaren, en delningslänk eller länken från *Kopiera länk* – och väljer person. Webbplatsen läses första gången något i den efterfrågas, och bara den. Vem som lade till medlemmar i grupper tas med om kontot får läsa granskningsloggen i Entra; vem som delade (Purview) kräver `collect -audit`.
+Vem som lade till medlemmar i grupper tas med om kontot får läsa granskningsloggen i Entra. Vem som delade (Purview) kräver `collect -audit`.
 
-Allt finns bara i minnet medan programmet kör. Avsluta med Ctrl+C. Byt miljö med `whyaccess start -tenant … -client …`.
+Allt finns bara i minnet tills du själv väljer *Spara*. Programmet avslutas när fönstret stängs.
 
 ### Läsa allt på en gång
 
@@ -193,6 +201,11 @@ Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicy
 
 ## Kända begränsningar
 
+- ”Titta här först” gissar vad som är känsligt från namnen på filer och mappar. Innehållet läses inte. Ordningen är en bedömning, inget mått på risk.
+- ”Titta här först” tar bara med det som är inläst och säger vilka webbplatser som saknas. Det går att se för Microsoft 365-grupper. En webbplats utan grupp, till exempel för en privat kanal, kan saknas utan att det syns.
+- Den som inte är ägare till en webbplats får bara se en del av behörigheterna. Programmet skriver då att webbplatsen bara är delvis läst.
+- Graph säger inte om ett avstängt konto är en delad postlåda. Sådana är avstängda med flit men kommer ändå med i listan.
+- En länk till en extern person som inte finns som gäst i katalogen syns inte.
 - Graph berättar inte **vem** som delade en fil eller **när**; det kommer från granskningsloggen med `-audit`, och bara så långt bakåt som loggen sparar. Det som är äldre visas utan vem och när.
 - Granskning: en länk får vem och när bara när det är tydligt vilken länk händelsen gäller (en länk av samma sort på samma fil).
 - Granskning: tillägg i SharePoint-gruppers medlemslistor läses inte, bara grupper i Entra.

@@ -108,12 +108,36 @@ type Snapshot struct {
 	Groups    []Group    `json:"groups"`
 	Resources []Resource `json:"resources"`
 	Links     []Link     `json:"links"`
+	// Skipped är webbplatser som inte är (helt) kontrollerade.
+	Skipped []Skipped `json:"skipped,omitempty"`
+	// Partial betyder att bara utpekade webbplatser lästes (collect -site).
+	Partial bool `json:"partial,omitempty"`
 
 	users     map[string]*User
 	groups    map[string]*Group
 	resources map[string]*Resource
 	memberOf  map[string][]string
 	linksOn   map[string][]*Link
+}
+
+// SkipReason är varför en webbplats inte är (helt) kontrollerad.
+type SkipReason string
+
+const (
+	SkipNoAccess    SkipReason = "no-access"    // gruppens webbplats syns inte för kontot
+	SkipNoSite      SkipReason = "no-site"      // ingen webbplats hittades för gruppen
+	SkipDenied      SkipReason = "denied"       // kontot får inte läsa behörigheterna
+	SkipNotFound    SkipReason = "not-found"    // adressen finns inte
+	SkipError       SkipReason = "error"        // något annat gick fel
+	SkipLimited     SkipReason = "limited"      // läst av någon som inte är ägare
+	SkipNotSelected SkipReason = "not-selected" // valdes bort
+)
+
+// Skipped är en webbplats som inte är (helt) kontrollerad.
+type Skipped struct {
+	Name   string     `json:"name"`
+	Site   string     `json:"site,omitempty"`
+	Reason SkipReason `json:"reason"`
 }
 
 type User struct {

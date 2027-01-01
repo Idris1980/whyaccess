@@ -23,6 +23,9 @@ import (
 //go:embed index.html
 var indexHTML []byte
 
+//go:embed icon.png
+var iconPNG []byte
+
 type userItem struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
@@ -39,6 +42,7 @@ type resourceItem struct {
 }
 
 type meta struct {
+	App       bool           `json:"app"`
 	Live      bool           `json:"live"`
 	Tenant    string         `json:"tenant"`
 	Snapshot  string         `json:"snapshot"`
@@ -52,6 +56,9 @@ type meta struct {
 type Source struct {
 	Get  func() *snapshot.Snapshot
 	Open func(ctx context.Context, link string) (string, error)
+	// App, om den finns, är programmet med inloggning och inläsning. Get kan då
+	// ge nil innan något är inläst.
+	App App
 }
 
 // Fixed är en källa som bara visar en ögonblicksbild.
@@ -74,10 +81,20 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(indexHTML)
 	})
+	mux.HandleFunc("GET /icon.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(iconPNG)
+	})
+	if src.App != nil {
+		appRoutes(mux, src)
+	}
 	mux.HandleFunc("GET /api/meta", func(w http.ResponseWriter, r *http.Request) {
 		s := src.Get()
+		if s == nil {
+			s = &snapshot.Snapshot{}
+		}
 		// Tomma listor, inte null: i början har sidan inga webbplatser än.
-		m := meta{Live: src.Open != nil, Tenant: s.Tenant, Snapshot: s.TakenAt.Format("2006-01-02 15:04"),
+		m := meta{App: src.App != nil, Live: src.Open != nil, Tenant: s.Tenant, Snapshot: sv.TakenAt(s),
 			Users: []userItem{}, Resources: []resourceItem{}}
 		for _, u := range s.Users {
 			var flags []string
@@ -97,6 +114,10 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/explain", func(w http.ResponseWriter, r *http.Request) {
 		s := src.Get()
+		if s == nil {
+			http.Error(w, "inget är inläst", http.StatusNotFound)
+			return
+		}
 		res, err := engine.Explain(s, r.URL.Query().Get("user"), r.URL.Query().Get("resource"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusNotFound)
@@ -106,6 +127,10 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/who", func(w http.ResponseWriter, r *http.Request) {
 		s := src.Get()
+		if s == nil {
+			http.Error(w, "inget är inläst", http.StatusNotFound)
+			return
+		}
 		t := s.Resource(r.URL.Query().Get("resource"))
 		if t == nil {
 			http.Error(w, "okänd resurs", http.StatusNotFound)
@@ -117,6 +142,14 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 			return
 		}
 		writeJSON(w, sv.BuildWho(s, t, all))
+	})
+	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) {
+		s := src.Get()
+		if s == nil {
+			http.Error(w, "inget är inläst", http.StatusNotFound)
+			return
+		}
+		writeJSON(w, sv.BuildReview(s, engine.Review(s)))
 	})
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) {
 		if src.Open == nil {
@@ -140,10 +173,19 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 			http.Error(w, "fel värdnamn", http.StatusForbidden)
 			return
 		}
+		// Kakan följer med från andra portar på samma dator. Därför måste det
+		// som ändrar något komma från sidan själv.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != "http://"+r.Host {
+			http.Error(w, "fel avsändare", http.StatusForbidden)
+			return
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		if src.App != nil && consentDone(w, r) {
+			return
+		}
 		if token != "" && !admitted(w, r, token) {
 			return
 		}

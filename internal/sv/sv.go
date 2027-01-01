@@ -201,6 +201,11 @@ func when(t *time.Time) string {
 	return " " + t.Local().Format(dateFmt)
 }
 
+// TakenAt är när ögonblicksbilden togs, i datorns egen tid.
+func TakenAt(s *snapshot.Snapshot) string {
+	return s.TakenAt.Local().Format("2006-01-02 15:04")
+}
+
 type writer struct {
 	w   io.Writer
 	err error
@@ -268,7 +273,7 @@ func Explain(out io.Writer, s *snapshot.Snapshot, r *engine.Result) error {
 	firm, cond := r.Firm(), r.Conditional()
 
 	w.line(0, "%s → %s", u.Name, res(t))
-	w.line(0, "(ögonblicksbild av %s, %s)", s.Tenant, s.TakenAt.Format("2006-01-02 15:04"))
+	w.line(0, "(ögonblicksbild av %s, %s)", s.Tenant, TakenAt(s))
 	w.line(0, "")
 
 	for _, l := range summaryLines(s, r) {
@@ -538,6 +543,17 @@ func diffLines(s *snapshot.Snapshot, root *snapshot.Resource, d *engine.Diff) (s
 		return "", nil
 	}
 	heading := fmt.Sprintf("Jämfört med %s, där %s annars hade ärvt ifrån:", res(d.From), res(root))
+	links := liveLinks(s, root)
+	if d.Same() && links > 0 {
+		what := "en delningslänk"
+		if links > 1 {
+			what = fmt.Sprintf("%d delningslänkar", links)
+		}
+		return heading, []string{
+			fmt.Sprintf("De fasta behörigheterna är desamma. Det som skiljer är %s.", what),
+			"Slår man på arvet igen försvinner delningen, så den som bara kommer in med länk förlorar åtkomsten.",
+		}
+	}
 	if d.Same() {
 		return heading, []string{
 			"Behörigheterna är exakt desamma. Arvet bröts men inget ändrades,",
@@ -563,6 +579,17 @@ func diffLines(s *snapshot.Snapshot, root *snapshot.Resource, d *engine.Diff) (s
 		out = append(out, fmt.Sprintf("Resten (%d behörigheter) är kopierat därifrån.", len(d.Copied)))
 	}
 	return heading, out
+}
+
+// liveLinks räknar delningslänkar direkt på resursen som inte har gått ut.
+func liveLinks(s *snapshot.Snapshot, r *snapshot.Resource) int {
+	n := 0
+	for i := range s.Links {
+		if l := &s.Links[i]; l.Resource == r.ID && !l.ExpiredAt(s.TakenAt) {
+			n++
+		}
+	}
+	return n
 }
 
 // summaryLines är sammanfattningen överst: om och hur mycket personen kommer
