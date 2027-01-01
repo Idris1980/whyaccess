@@ -27,6 +27,8 @@ type fake struct {
 	wait   time.Duration
 	meErr  error
 	reads  int
+	fixed  bool // länken är borttagen
+	denied bool // webbplatserna går inte längre att läsa
 	people int
 }
 
@@ -72,6 +74,10 @@ func (f *fake) Read(ctx context.Context, s *snapshot.Snapshot, sites []string, p
 		if err := f.pause(ctx); err != nil {
 			return err
 		}
+		if f.denied {
+			collect.SetSkipped(s, "", x, snapshot.SkipDenied)
+			continue
+		}
 		name := x[strings.LastIndex(x, "/")+1:]
 		if name == "salj" {
 			name = "Sälj"
@@ -83,7 +89,9 @@ func (f *fake) Read(ctx context.Context, s *snapshot.Snapshot, sites []string, p
 		if name == "Sälj" {
 			s.Resources = append(s.Resources, snapshot.Resource{ID: x + "/Dok/Avtal.docx", Name: "Avtal.docx", Kind: snapshot.KindFile, Parent: x + "/Dok", UniquePermissions: true,
 				Grants: []snapshot.Grant{{Principal: "g_o", Role: snapshot.RoleFull}}})
-			s.Links = append(s.Links, snapshot.Link{ID: "l", Resource: x + "/Dok/Avtal.docx", Scope: snapshot.ScopeOrganization, Role: snapshot.RoleEdit})
+			if !f.fixed {
+				s.Links = append(s.Links, snapshot.Link{ID: "l", Resource: x + "/Dok/Avtal.docx", Scope: snapshot.ScopeOrganization, Role: snapshot.RoleEdit})
+			}
 		}
 		collect.SetSkipped(s, "", x, "")
 	}
@@ -176,6 +184,65 @@ func TestSessionFlow(t *testing.T) {
 	do(t, s, "reset", nil)
 	if st = wait(t, s, "start"); st.SignedIn || st.UPN != "" || s.get() != nil {
 		t.Errorf("något finns kvar: %+v", st)
+	}
+}
+
+// Uppdatera och kontrollera sker medan det gamla visas.
+func TestRefreshAndCheck(t *testing.T) {
+	f := &fake{}
+	s := newFakeSession(t, f)
+	if err := s.Do("refresh", nil); err == nil {
+		t.Error("gick att läsa om utan inloggning")
+	}
+	do(t, s, "login", config{})
+	wait(t, s, "sites")
+	do(t, s, "read", map[string]any{"sites": []string{host + "salj"}})
+	key := "link|l"
+	idle := func(loaded int) state {
+		t.Helper()
+		for range 1000 {
+			if v, _ := s.State(); !v.(state).Busy && v.(state).Loaded == loaded {
+				return v.(state)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatal("blev aldrig klar")
+		return state{}
+	}
+	n := wait(t, s, "ready").Loaded
+	check := func(want string) {
+		t.Helper()
+		f.wait = 20 * time.Millisecond
+		do(t, s, "check", map[string]string{"key": key})
+		if v, _ := s.State(); v.(state).Phase != "ready" || !v.(state).Busy || s.get() == nil {
+			t.Errorf("det gamla försvann under tiden: %+v", v)
+		}
+		if err := s.Do("refresh", nil); err == nil {
+			t.Error("två omläsningar samtidigt")
+		}
+		n++
+		if st := idle(n); st.Check == nil || string(st.Check.Result) != want || st.Check.Loaded != n {
+			t.Errorf("check = %+v, want %s", st.Check, want)
+		}
+	}
+	check("left")
+	f.fixed = true
+	check("gone")
+	// Att webbplatsen inte går att läsa betyder inte att länken är borta.
+	f.fixed = false
+	do(t, s, "refresh", nil)
+	n++
+	idle(n)
+	f.denied = true
+	check("unknown")
+
+	// Ett avbrott lämnar det gamla kvar.
+	f.wait = time.Hour
+	old := s.get()
+	do(t, s, "refresh", nil)
+	do(t, s, "cancel", nil)
+	if v, _ := s.State(); v.(state).Phase != "ready" || v.(state).Busy || s.get() != old {
+		t.Errorf("efter avbrott: %+v", v)
 	}
 }
 
@@ -278,7 +345,15 @@ func TestServeFake(t *testing.T) {
 	if os.Getenv("WHYACCESS_FAKE") == "" {
 		t.Skip("startas bara för hand")
 	}
-	s := newFakeSession(t, &fake{wait: 400 * time.Millisecond})
+	f := &fake{wait: 400 * time.Millisecond}
+	s := newFakeSession(t, f)
+	// Den som öppnar SharePoint tar bort länken på låtsas, andra gången.
+	opened := 0
+	s.browse = func(u string) {
+		fmt.Println("ÖPPNAR", u)
+		opened++
+		f.fixed = opened > 1
+	}
 	srv := httptest.NewUnstartedServer(nil)
 	srv.Config.Handler = web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions}, web.AllowedHosts(srv.Listener.Addr()), "")
 	srv.Start()

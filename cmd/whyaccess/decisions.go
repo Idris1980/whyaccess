@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Idris1980/whyaccess/internal/engine"
-	"github.com/Idris1980/whyaccess/internal/snapshot"
 	"github.com/Idris1980/whyaccess/internal/sv"
 )
 
@@ -115,9 +114,9 @@ func (s *session) accept(body []byte) error {
 	s.mu.Lock()
 	snap, by := s.snap, s.st.Name
 	s.mu.Unlock()
-	f := findFinding(snap, in.Key)
+	f := engine.Find(snap, in.Key)
 	if f == nil {
-		return errors.New("åtkomsten finns inte längre. Läs in igen")
+		return errors.New("åtkomsten finns inte längre. Klicka på Uppdatera")
 	}
 	// Vad som gäller hämtas ur det inlästa, aldrig från sidan.
 	return s.change(in.Key, &engine.Decision{Key: in.Key, Facets: f.Facets(), Title: sv.ReviewTitle(snap, f), Note: in.Note, By: by, At: time.Now().UTC().Truncate(time.Second)})
@@ -129,17 +128,4 @@ func (s *session) unaccept(body []byte) error {
 		return err
 	}
 	return s.change(in.Key, nil)
-}
-
-func findFinding(snap *snapshot.Snapshot, key string) *engine.Finding {
-	if snap == nil || key == "" {
-		return nil
-	}
-	fs := engine.Review(snap)
-	for i := range fs {
-		if fs[i].Key() == key {
-			return &fs[i]
-		}
-	}
-	return nil
 }

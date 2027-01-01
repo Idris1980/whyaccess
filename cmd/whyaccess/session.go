@@ -35,12 +35,23 @@ type state struct {
 	Sites    []siteItem `json:"sites"`
 	Missing  []string   `json:"missing"`
 	Loaded   int        `json:"loaded"` // ökar när det finns en ny ögonblicksbild
+	// Busy är att allt läses om i bakgrunden. Det gamla visas under tiden.
+	Busy bool `json:"busy"`
+	// Check är svaret på senaste "är den borta nu?".
+	Check *checked `json:"check,omitempty"`
 
 	// Förslag i formuläret.
 	Tenant     string `json:"tenant"`
 	Client     string `json:"client"`
 	NeedClient bool   `json:"needClient"`
 	Azure      bool   `json:"azure"`
+}
+
+type checked struct {
+	Key    string             `json:"key"`
+	Title  string             `json:"title"`
+	Result engine.CheckResult `json:"result"`
+	Loaded int                `json:"loaded"`
 }
 
 type siteItem struct {
@@ -102,6 +113,7 @@ type session struct {
 	connect func(tenant, client string) (source, error)
 	consent string // dit Microsoft skickar administratören efter godkännandet
 	device  bool
+	browse  func(url string) // öppnar en sida i webbläsaren
 
 	mu     sync.Mutex
 	st     state
@@ -111,6 +123,8 @@ type session struct {
 	fresh  bool               // people är nyss läst
 	list   *collect.SiteList
 	snap   *snapshot.Snapshot // det som visas
+	picked []string           // webbplatserna som är lästa i det som visas
+	azure  bool               // och om rollerna i Azure är det
 	demo   bool               // det påhittade företaget
 	made   []engine.Decision  // besluten för det som visas
 	store  string             // filen med besluten
@@ -124,7 +138,7 @@ type session struct {
 }
 
 func newSession(c config, device, azure bool, consent string) *session {
-	s := &session{store: decisionPath(), consent: consent, device: device, closed: time.Now()}
+	s := &session{store: decisionPath(), browse: openBrowser, consent: consent, device: device, closed: time.Now()}
 	s.st = state{Phase: "start", Sites: []siteItem{}, Missing: []string{},
 		Tenant: c.Tenant, Client: c.Client, NeedClient: defaultClient == "", Azure: azure}
 	s.connect = func(tenant, client string) (source, error) {
@@ -208,11 +222,49 @@ func (s *session) Do(action string, body []byte) error {
 			return err
 		}
 		return s.read(in.Sites, in.Azure)
+	case "refresh":
+		return s.refresh("")
+	case "check":
+		var in struct{ Key string }
+		if err := json.Unmarshal(body, &in); err != nil {
+			return err
+		}
+		return s.refresh(in.Key)
+	case "open":
+		var in struct {
+			Key, Resource string
+			Entra         bool
+		}
+		if err := json.Unmarshal(body, &in); err != nil {
+			return err
+		}
+		snap, u := s.get(), ""
+		switch {
+		case in.Entra:
+			u = "https://entra.microsoft.com/"
+		case in.Resource != "":
+			if snap == nil || snap.Resource(in.Resource) == nil {
+				return errors.New("platsen finns inte längre")
+			}
+			u = sv.PlaceURL(snap, snap.Resource(in.Resource))
+		default:
+			f := engine.Find(snap, in.Key)
+			if f == nil {
+				return errors.New("åtkomsten finns inte längre")
+			}
+			u = sv.OpenURL(f, snap)
+		}
+		if u == "" {
+			return errors.New("adressen är inte känd")
+		}
+		s.browse(u)
 	case "cancel":
 		s.stop()
 		s.set(func() { s.back("") })
 	case "choose": // tillbaka till listan över webbplatser
+		s.stop()
 		s.set(func() {
+			s.st.Busy, s.st.Message = false, ""
 			if s.list != nil && s.st.Phase == "ready" {
 				s.st.Phase, s.st.Error = "sites", ""
 			}
@@ -243,7 +295,7 @@ func (s *session) Do(action string, body []byte) error {
 		if err != nil {
 			return err
 		}
-		openBrowser(u)
+		s.browse(u)
 	default:
 		return fmt.Errorf("okänd åtgärd %q", action)
 	}
@@ -296,6 +348,7 @@ func (s *session) show(snap *snapshot.Snapshot) {
 	s.st.Org = snap.Tenant
 	s.st.Loaded++
 	s.st.Phase, s.st.Message, s.st.Error, s.st.Code = "ready", "", "", nil
+	s.st.Busy, s.st.Check = false, nil
 	s.mark()
 }
 
@@ -324,6 +377,10 @@ func (s *session) stop() {
 // back går till senaste läget som fungerade. Anropas med låset.
 func (s *session) back(msg string) {
 	s.st.Message, s.st.Error, s.st.Code = "", msg, nil
+	if s.st.Busy { // det som visades är kvar
+		s.st.Busy = false
+		return
+	}
 	switch {
 	case s.list != nil:
 		s.st.Phase = "sites"
@@ -343,6 +400,7 @@ func (s *session) run(phase, msg string, work func(ctx context.Context, step fun
 	s.set(func() {
 		id, s.cancel = s.job, cancel
 		s.st.Phase, s.st.Message, s.st.Error, s.st.Done, s.st.Total, s.st.Code = phase, msg, "", 0, 0, nil
+		s.st.Busy = phase == "ready"
 	})
 	current := func(f func()) {
 		s.set(func() {
@@ -429,7 +487,7 @@ func base(people *snapshot.Snapshot, list *collect.SiteList) (*snapshot.Snapshot
 
 func (s *session) read(sites []string, azure bool) error {
 	s.mu.Lock()
-	src, people, list, fresh := s.src, s.people, s.list, s.fresh
+	src, list := s.src, s.list
 	known := map[string]bool{}
 	for _, x := range s.st.Sites {
 		known[x.URL] = true
@@ -446,7 +504,45 @@ func (s *session) read(sites []string, azure bool) error {
 			return fmt.Errorf("okänd webbplats %q", x)
 		}
 	}
-	s.run("working", "Läser användare och grupper", func(ctx context.Context, step func(func())) (func(), error) {
+	s.collect("working", sites, azure, nil)
+	return nil
+}
+
+// refresh läser om samma webbplatser medan det gamla visas. Med key svarar den
+// också på om just den åtkomsten är borta. Allt läses om, inte bara en
+// webbplats: en ändring i en grupp kan ha stängt något helt annat.
+func (s *session) refresh(key string) error {
+	s.mu.Lock()
+	ready := s.src != nil && s.list != nil && s.snap != nil && s.st.Phase == "ready"
+	busy, old, sites, azure := s.st.Busy, s.snap, s.picked, s.azure
+	s.mu.Unlock()
+	switch {
+	case !ready:
+		return errors.New("logga in för att läsa om")
+	case busy:
+		return errors.New("läser redan om")
+	}
+	if key == "" {
+		s.collect("ready", sites, azure, nil)
+		return nil
+	}
+	f := engine.Find(old, key)
+	if f == nil {
+		return errors.New("åtkomsten finns inte längre i listan")
+	}
+	s.collect("ready", sites, azure, func(now *snapshot.Snapshot) *checked {
+		return &checked{Key: key, Title: sv.ReviewTitle(old, f), Result: engine.Check(old, now, f)}
+	})
+	return nil
+}
+
+// collect läser webbplatserna i bakgrunden och visar dem. check, om den finns,
+// jämför det nya med det gamla.
+func (s *session) collect(phase string, sites []string, azure bool, check func(*snapshot.Snapshot) *checked) {
+	s.mu.Lock()
+	src, people, list, fresh := s.src, s.people, s.list, s.fresh && phase != "ready"
+	s.mu.Unlock()
+	s.run(phase, "Läser användare och grupper", func(ctx context.Context, step func(func())) (func(), error) {
 		var err error
 		if !fresh { // någon kan ha ändrat något sedan förra gången
 			if people, err = src.People(ctx); err != nil {
@@ -489,14 +585,22 @@ func (s *session) read(sites []string, azure bool) error {
 		if next, err = reparse(next); err != nil {
 			return nil, err
 		}
+		var answer *checked
+		if check != nil {
+			answer = check(next)
+		}
 		return func() {
 			s.people, s.list, s.fresh = people, list, false
+			s.picked, s.azure = sites, azure
 			s.st.Azure = azure
 			s.st.Missing = sv.Missing(&snapshot.Snapshot{Skipped: list.Missing})
 			s.show(next)
+			if answer != nil {
+				answer.Loaded = s.st.Loaded
+				s.st.Check = answer
+			}
 		}, nil
 	})
-	return nil
 }
 
 // open läser webbplatsen som en inklistrad länk pekar på, om den inte redan
@@ -505,8 +609,11 @@ func (s *session) open(ctx context.Context, link string) (string, error) {
 	s.load.Lock()
 	defer s.load.Unlock()
 	s.mu.Lock()
-	src, people, list, snap, job := s.src, s.people, s.list, s.snap, s.job
+	src, people, list, snap, job, busy := s.src, s.people, s.list, s.snap, s.job, s.st.Busy
 	s.mu.Unlock()
+	if busy {
+		return "", errors.New("läser om just nu. Försök igen när det är klart")
+	}
 	if src == nil || list == nil {
 		return "", errors.New("logga in först")
 	}
@@ -546,6 +653,10 @@ func (s *session) open(ctx context.Context, link string) (string, error) {
 		return "", errors.New("avbrutet")
 	}
 	if snap != s.snap {
+		if s.snap == nil {
+			s.picked, s.azure = nil, false
+		}
+		s.picked = append(append([]string{}, s.picked...), p.Site)
 		s.show(snap)
 	} else {
 		s.st.Phase = "ready"

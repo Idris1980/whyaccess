@@ -12,14 +12,18 @@ import (
 
 // ReviewItem är en åtkomst att titta på, i ord.
 type ReviewItem struct {
-	Level    string   `json:"level"` // high, medium eller low
-	Title    string   `json:"title"`
-	Where    string   `json:"where"` // var resursen ligger, t.ex. "Ekonomi › Dokument"
-	Reasons  []string `json:"reasons"`
-	Ask      string   `json:"ask"`
-	Resource string   `json:"resource"`
-	User     string   `json:"user,omitempty"` // satt när det gäller en enda person
-	Key      string   `json:"key"`
+	Level   string   `json:"level"` // high, medium eller low
+	Title   string   `json:"title"`
+	Where   string   `json:"where"` // var resursen ligger, t.ex. "Ekonomi › Dokument"
+	Reasons []string `json:"reasons"`
+	Ask     string   `json:"ask"`
+	// Message är frågan färdig att skicka till den som vet.
+	Message string `json:"message"`
+	// Open är texten på knappen till stället där ändringen görs, om det är känt.
+	Open     string `json:"open,omitempty"`
+	Resource string `json:"resource"`
+	User     string `json:"user,omitempty"` // satt när det gäller en enda person
+	Key      string `json:"key"`
 	// Decided är beslutet om att åtkomsten är meningen, i ord. Står den på en
 	// punkt som ändå är med i listan gäller beslutet inte längre.
 	Decided string `json:"decided,omitempty"`
@@ -96,7 +100,8 @@ func decided(d *engine.Decision) string {
 func ReviewTitle(s *snapshot.Snapshot, f *engine.Finding) string { return reviewItem(s, f).Title }
 
 func reviewItem(s *snapshot.Snapshot, f *engine.Finding) ReviewItem {
-	it := ReviewItem{Key: f.Key(), Level: "low", Resource: f.Resource.ID, Where: where(s, f.Resource)}
+	question := ""
+	it := ReviewItem{Key: f.Key(), Open: openLabel(f, s), Level: "low", Resource: f.Resource.ID, Where: where(s, f.Resource)}
 	switch {
 	case f.Score >= engine.HighScore:
 		it.Level = "high"
@@ -123,6 +128,7 @@ func reviewItem(s *snapshot.Snapshot, f *engine.Finding) ReviewItem {
 			}
 		}
 		it.Ask = ask(s, f.Resource, giver(s, f.Link.CreatedBy, ""), r, "behövs länken fortfarande?")
+		question = "Behövs länken fortfarande?"
 	case f.Grant != nil:
 		g := f.Grant
 		verb := "har"
@@ -134,11 +140,18 @@ func reviewItem(s *snapshot.Snapshot, f *engine.Finding) ReviewItem {
 			it.User = g.Principal
 		}
 		it.Ask = ask(s, f.Resource, giver(s, g.GrantedBy, ""), place(f.Resource, g.InheritedFrom), "behövs den här åtkomsten fortfarande?")
+		question = "Behövs åtkomsten fortfarande?"
 	case f.Disabled != nil:
 		it.Title = fmt.Sprintf("%s har kvar åtkomst till %s", f.Disabled.Name, r)
 		it.User = f.Disabled.ID
 		it.Ask = fmt.Sprintf("Fråga IT: varför är kontot %s avstängt? Har personen slutat? Ta då bort det ur grupper och delningar. Är det en delad postlåda eller ett mötesrum ska kontot vara avstängt.", f.Disabled.Name)
+		question = "Har personen slutat, eller är det en delad postlåda eller ett mötesrum? Kan åtkomsten tas bort?"
 	}
+	in := ""
+	if it.Where != "" {
+		in = " (finns i " + it.Where + ")"
+	}
+	it.Message = fmt.Sprintf("Hej! Jag går igenom vem som kommer åt vad hos oss och undrar över en sak:\n\n%s%s.\n\n%s", it.Title, in, question)
 	for _, k := range f.Reasons {
 		it.Reasons = append(it.Reasons, reasonText(f, k))
 	}

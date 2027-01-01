@@ -69,13 +69,17 @@ Ingen installation och ingen egen appregistrering behövs.
 
 **5. Välj vad som ska läsas.** Programmet visar webbplatserna kontot ser. Det visar också vilka grupper som har en webbplats kontot inte kommer åt. Undrar du bara över en fil klistrar du in länken till den i stället.
 
-**6. Titta på listan.** *Titta här först* visar åtkomsterna som är värda en fråga och vad som inte är kontrollerat. Klicka på en punkt för att se alla som kommer åt. Klicka på ett namn för att se varför just den personen kommer in och vad som tar bort åtkomsten.
+**6. Gå igenom listan.** Till vänster står åtkomsterna som är värda en fråga. Till höger ser du varför den valda är med och vilka som kan komma in. Klicka på ett namn för att se varför just den personen kommer in. *Tillbaka* tar dig till där du var. Under *Alla filer* kan du välja vilken fil som helst. Där leder *Ta bort behörigheter* till rätt ställe i SharePoint.
 
-Är en åtkomst som den ska klickar du på *Det är meningen* och skriver varför. Då flyttas den till en egen lista längst ner. Den kommer tillbaka om åtkomsten blir större, till exempel om läsa blir redigera eller om en gäst tillkommer. Annars kommer frågan tillbaka efter ett år.
+Svara sedan på frågan *Ska det vara så här?*
 
-**7. Gör ändringen där den ska göras.** whyaccess ändrar ingenting själv, men säger var ändringen görs: i Entra, i SharePoint eller i lokala AD. Klicka sedan på *Läs in igen* för att se att vägen är borta.
+- **Nej** visar hur du tar bort åtkomsten och öppnar rätt sida hos Microsoft.
+- **Ja** bockar av den. Du skriver varför. Den kommer tillbaka om åtkomsten blir större, till exempel om läsa blir redigera eller om en gäst tillkommer. Annars kommer frågan tillbaka efter ett år.
+- **Vet inte** ger ett färdigt meddelande att skicka till den som vet.
 
-**8. Stäng fönstret** när du är klar. Då avslutas programmet och allt som lästs försvinner. Vill du behålla det klickar du på *Spara* först.
+**7. Kontrollera att den är borta.** whyaccess ändrar ingenting själv. När du har gjort ändringen klickar du på *Jag har gjort det, kontrollera*. Då läses allt om i bakgrunden och du får svar på samma sida. *Uppdatera* läser också om utan att du behöver lämna sidan.
+
+**8. Stäng fönstret** när du är klar. Då avslutas programmet och allt som lästs försvinner. Vill du behålla det väljer du *Mer* och *Spara genomgången* först.
 
 **Mer, från PowerShell**
 
@@ -199,7 +203,7 @@ En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, oc
 
 Webbsidan kräver dessutom en hemlig nyckel som skapas varje gång programmet startar och finns i adressen det öppnar. Första besöket byter nyckeln mot en kaka i just den webbläsaren. Så kan inte heller andra som är inloggade på samma dator, till exempel på en terminalserver, öppna sidan. Startas programmet om byts nyckeln, så gamla bokmärken slutar fungera.
 
-Besluten från *Det är meningen* sparas i `beslut.json` i mappen `whyaccess` bland användarens egna inställningar (`%APPDATA%` i Windows). Där står vilken åtkomst det gäller, anledningen, vem som beslutade och när. Besluten finns bara på den datorn och delas inte med kollegor.
+Åtkomsterna du har svarat *Ja* på sparas i `beslut.json` i mappen `whyaccess` bland användarens egna inställningar (`%APPDATA%` i Windows). Där står vilken åtkomst det gäller, anledningen, vem som beslutade och när. Besluten finns bara på den datorn och delas inte med kollegor.
 
 Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicyn: [idrisaltun.com/whyaccess/integritet](https://idrisaltun.com/whyaccess/integritet/) ([in English](https://idrisaltun.com/whyaccess/privacy/)).
 

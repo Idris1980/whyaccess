@@ -52,7 +52,9 @@ type ExplainView struct {
 	// åtkomsten.
 	Why    string   `json:"why,omitempty"`
 	Remedy *Section `json:"remedy,omitempty"`
-	Notes  []string `json:"notes"`
+	// InEntra är att någon av ändringarna i Remedy görs i en grupp i Entra.
+	InEntra bool     `json:"inEntra,omitempty"`
+	Notes   []string `json:"notes"`
 }
 
 // WhoRow är en person i listan över alla som kommer åt en resurs.
@@ -243,6 +245,10 @@ func BuildExplain(s *snapshot.Snapshot, r *engine.Result) ExplainView {
 	}
 	v.Why = whyLine(s, r)
 	v.Remedy = remedy(s, r)
+	for _, c := range engine.PlanCuts(s, u, append(append([]engine.Path{}, firm...), cond...)).Minimal {
+		g := s.Group(c.Group)
+		v.InEntra = v.InEntra || c.Kind == engine.CutMembership && c.Blocker != engine.BlockedSynced && g != nil && g.Kind != snapshot.KindSharePoint
+	}
 	if intro, items := minimalLines(s, u, len(firm), plan); intro != "" {
 		v.Minimal = &Section{Heading: intro, Lines: items}
 	}

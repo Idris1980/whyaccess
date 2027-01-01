@@ -159,6 +159,28 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 		v.CanDecide = src.Decisions != nil
 		writeJSON(w, v)
 	})
+	mux.HandleFunc("GET /api/fix", func(w http.ResponseWriter, r *http.Request) {
+		s := src.Get()
+		f := engine.Find(s, r.URL.Query().Get("key"))
+		if f == nil {
+			http.Error(w, "åtkomsten finns inte längre", http.StatusNotFound)
+			return
+		}
+		writeJSON(w, append([]string{}, sv.Fix(s, f)...))
+	})
+	mux.HandleFunc("GET /api/manage", func(w http.ResponseWriter, r *http.Request) {
+		s := src.Get()
+		if s == nil {
+			http.Error(w, "inget är inläst", http.StatusNotFound)
+			return
+		}
+		t := s.Resource(r.URL.Query().Get("resource"))
+		if t == nil {
+			http.Error(w, "okänd resurs", http.StatusNotFound)
+			return
+		}
+		writeJSON(w, sv.BuildManage(s, t))
+	})
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) {
 		if src.Open == nil {
 			http.Error(w, "sidan visar en sparad ögonblicksbild", http.StatusNotFound)

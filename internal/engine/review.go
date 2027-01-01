@@ -135,6 +135,20 @@ func Review(s *snapshot.Snapshot) []Finding {
 	return out
 }
 
+// Find letar upp åtkomsten med en viss nyckel, eller ger nil.
+func Find(s *snapshot.Snapshot, key string) *Finding {
+	if s == nil || key == "" {
+		return nil
+	}
+	fs := Review(s)
+	for i := range fs {
+		if fs[i].Key() == key {
+			return &fs[i]
+		}
+	}
+	return nil
+}
+
 func sortFindings(fs []Finding) {
 	sort.SliceStable(fs, func(i, j int) bool {
 		if fs[i].Score != fs[j].Score {
