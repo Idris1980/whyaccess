@@ -96,6 +96,11 @@ func decided(d *engine.Decision) string {
 	return fmt.Sprintf("”%s” (%s)", d.Note, strings.TrimSpace(d.By+" "+d.At.Local().Format(dateFmt)))
 }
 
+// Place är resursen i ord och var den ligger.
+func Place(s *snapshot.Snapshot, r *snapshot.Resource) (title, in string) {
+	return capitalize(res(r)), where(s, r)
+}
+
 // ReviewTitle är en åtkomst i en mening.
 func ReviewTitle(s *snapshot.Snapshot, f *engine.Finding) string { return reviewItem(s, f).Title }
 

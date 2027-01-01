@@ -162,7 +162,15 @@ td .connector { padding: 0 3px; }
 .tabs button.on { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
 .tabs b { font-size: 12px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .tabs b:empty { display: none; }
-body.review .in-files, body.files .in-review { display: none; }
+body.review .in-files, body.files .in-review, body.history .in-files, body.history .in-review, body.history aside { display: none; }
+body.history .layout { grid-template-columns: minmax(0, 1fr); }
+body.history .wrap { max-width: 1060px; margin: 0 auto; }
+.report-head { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.report-head > div { flex: 1; min-width: 260px; }
+.log td { vertical-align: top; }
+.log td:first-child { white-space: nowrap; color: var(--muted); font-size: 13.5px; }
+.log small { display: block; color: var(--muted); }
+.log .by { font-size: 13.5px; min-width: 130px; }
 body.review .layout { grid-template-columns: 360px 1fr; }
 body.review .wrap { max-width: 820px; }
 .goal { padding: 16px 16px 10px; border-bottom: 1px solid var(--line-2); }
@@ -285,6 +293,17 @@ body.front .wrap { max-width: 640px; margin: 4vh auto 0; }
 .empty { color: var(--muted); padding: 60px 0; text-align: center; }
 .empty svg { color: var(--faint); margin-bottom: 8px; }
 
+/* Rapporten på papper: ljus, utan knappar */
+@media print {
+  :root { color-scheme: light; --bg: #fff; --panel: #fff; --panel-2: #fff; --text: #111; --muted: #444; --faint: #555; --line: #bbb; --line-2: #ddd; --shadow: none;
+    --ok: #1d7a3a; --ok-soft: #e7f4eb; --warn: #7a5500; --warn-soft: #fbf3dc; --no: #444; --no-soft: #eee; --accent: #2357c6; --accent-soft: #eaf0fc; }
+  header, .no-print, aside { display: none !important; }
+  main { padding: 0; } .layout { display: block; min-height: 0; }
+  body { font-size: 12px; min-height: 0; } .card { box-shadow: none; padding: 12px 14px; }
+  tr, .reasons li, .tiles { break-inside: avoid; } h3 { break-after: avoid; } thead { display: table-header-group; }
+  .pill { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  @page { size: A4; margin: 16mm 14mm; }
+}
 @media (max-width: 860px) {
   .layout, body.review .layout { grid-template-columns: minmax(0, 1fr); }
   .choices { grid-template-columns: 1fr; }
@@ -307,6 +326,7 @@ body.front .wrap { max-width: 640px; margin: 4vh auto 0; }
   <div class="tabs" id="tabs">
     <button id="tab-review" type="button">Att gå igenom<b id="left"></b></button>
     <button id="tab-files" type="button">Alla filer</button>
+    <button id="tab-history" type="button">Historik</button>
   </div>
   <div class="person in-files">
     <label for="person">Person</label>
@@ -386,21 +406,23 @@ let gone = [], choice = {}, notes = {}, verdicts = {};
 let managing = ""; // filen som stegen visas för
 let before_ = null; // vad som syntes när "kontrollera" trycktes på en fil- eller personsida
 
-// Allt man kan stå på har en egen adress. Då fungerar Tillbaka, både knappen på
-// sidan och den på musen.
+// Varje ställe man kan stå på är ett steg i fönstrets historik. Då fungerar
+// Tillbaka, både knappen på sidan och den på musen. Stället står aldrig i
+// adressen: den sparar webbläsaren, och där ska inga filer eller personer synas.
+const here = () => (history.state && history.state.at) || {};
 function go(route, replace) {
-  const hash = "#" + new URLSearchParams(Object.entries(route).filter(([, v]) => v));
+  const at = Object.fromEntries(Object.entries(route).filter(([, v]) => v));
   const n = (history.state && history.state.n) || 0;
-  if (hash !== location.hash) history[replace ? "replaceState" : "pushState"]({ n: replace ? n : n + 1 }, "", hash);
+  if (JSON.stringify(at) !== JSON.stringify(here())) history[replace ? "replaceState" : "pushState"]({ n: replace ? n : n + 1, at }, "");
   route_();
   if (!replace) scrollTo(0, 0);
 }
 function route_() {
-  const h = new URLSearchParams(location.hash.slice(1));
-  selected = meta.resources.some(r => r.id === h.get("r")) ? h.get("r") : null;
-  setPerson(h.get("u") || "");
-  current = h.get("k");
-  view = h.get("r") || h.get("v") === "files" ? "files" : "review";
+  const h = here();
+  selected = meta.resources.some(r => r.id === h.r) ? h.r : null;
+  setPerson(h.u || "");
+  current = h.k || null;
+  view = h.v === "history" && meta.app ? "history" : h.r || h.v === "files" ? "files" : "review";
   buildTree();
   show_();
 }
@@ -561,10 +583,11 @@ function buildTree() {
 
 async function show_() {
   const my = ++seq, out = document.getElementById("out");
-  document.body.classList.toggle("review", view === "review");
-  document.body.classList.toggle("files", view === "files");
-  document.getElementById("tab-review").classList.toggle("on", view === "review");
-  document.getElementById("tab-files").classList.toggle("on", view === "files");
+  ["review", "files", "history"].forEach(v => {
+    document.body.classList.toggle(v, view === v);
+    document.getElementById("tab-" + v).classList.toggle("on", view === v);
+  });
+  document.getElementById("tab-history").hidden = !meta.app;
   if (!meta.resources.length) { rv = null; placeholder(out); return; }
   try {
     if (!rv) {
@@ -575,6 +598,13 @@ async function show_() {
     gone = gone.filter(g => !rv.items.concat(rv.accepted).some(x => x.key === g.key));
     document.getElementById("left").textContent = rv.items.length || "";
     if (view === "review") { drawReview(out); return; }
+    if (view === "history") {
+      const h = await getJSON("/api/history");
+      if (my !== seq) return;
+      out.textContent = "";
+      renderHistory(out, h);
+      return;
+    }
     if (!selected) { placeholder(out); return; }
     const user = personId;
     const v = user
@@ -622,7 +652,7 @@ function manageRow(m, entra, seen) {
     if (m.open) row.append(button(entra ? "navbtn" : "primary", m.open, open({ resource: selected })));
     const b = button("navbtn check", app.busy ? "Kontrollerar …" : "Jag har gjort det, kontrollera", async () => {
       before_ = { at, seen, loaded };
-      try { await act("refresh"); } catch (e) { before_ = null; strip(e.message); }
+      try { await act("refresh", { resource: selected }); } catch (e) { before_ = null; strip(e.message); }
     });
     b.disabled = app.busy;
     row.append(b);
@@ -638,7 +668,7 @@ function checkAnswer(out, m, seen) {
   const lost = Object.keys(b.seen).filter(id => !(id in seen)).map(id => b.seen[id]);
   let cls = "warn", text = (personId ? "Personen kommer fortfarande in." : "Alla som kom in förut kommer fortfarande in.") + " Har du nyss ändrat kan det ta några minuter innan Microsoft visar det. Prova då igen.";
   if (m.incomplete) text = "Det gick inte att kontrollera helt. Ditt konto ser bara en del av behörigheterna här.";
-  else if (lost.length) { cls = "good"; text = "Klart! Kommer inte längre in: " + lost.join(", ") + "."; }
+  else if (lost.length) { cls = "good"; text = "Klart! Kommer inte längre in: " + lost.join(", ") + ". Det är antecknat i Historik."; }
   const a = el("div", "alert " + cls, text);
   a.setAttribute("role", "status");
   out.append(a);
@@ -698,7 +728,7 @@ function drawReview(out) {
   const all = rv.items.concat(rv.accepted);
   if (current !== "info" && !all.some(x => x.key === current) && !gone.some(x => x.key === current)) {
     current = rv.items.length ? rv.items[0].key : null;
-    if (current) history.replaceState(history.state, "", "#" + new URLSearchParams({ k: current }));
+    if (current) history.replaceState({ n: (history.state && history.state.n) || 0, at: { k: current } }, "");
   }
   const goal = document.getElementById("goal"), todo = document.getElementById("todo");
   const done = rv.accepted.length + gone.length, total = rv.items.length + done;
@@ -737,7 +767,7 @@ function drawReview(out) {
   const it = all.find(x => x.key === current), g = gone.find(x => x.key === current);
   if (current === "info") renderInfo(out);
   else if (it) renderItem(out, it);
-  else if (g) renderDone(out, "Borta!", `Det här finns inte längre att titta på: ${g.title}.`);
+  else if (g) renderDone(out, "Klart!", `Det här finns inte längre att titta på: ${g.title}. Det är antecknat i Historik.`);
   else renderDone(out, total ? "Inget kvar att gå igenom" : "Inget sticker ut", (total ? "Klicka på Uppdatera när du vill titta igen." : "Inget i det som är inläst behöver en extra titt.") + (rv.missing.length ? " Allt är inte kontrollerat. Till vänster ser du vad som saknas." : ""));
 }
 function renderDone(out, title, text) {
@@ -757,6 +787,67 @@ function renderInfo(out) {
   const card = el("div", "card");
   card.append(el("h3", "", "Så fungerar listan"), list(rv.notes));
   out.append(card);
+}
+
+// Historiken, som också är rapporten när den skrivs ut.
+let period = "0";
+const KINDS = { removed: ["Borttagen", "add"], changed: ["Ändrad", "chg"], lost: ["Borttagen", "add"], accepted: ["Godkänd", "read"], undone: ["Ångrad", ""] };
+const stamp = d => new Date(d).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+function renderHistory(out, h) {
+  const from = period === "1" ? new Date().setHours(0, 0, 0, 0) : period === "30" ? Date.now() - 30 * 864e5 : 0;
+  const list = h.entries.filter(e => new Date(e.at) >= from).reverse().sort((a, b) => new Date(b.at) - new Date(a.at));
+  const head = el("div", "report-head"), title = el("div");
+  const who = app && (app.name || app.upn);
+  title.append(el("h2", "", "Genomgång av åtkomst"),
+    el("div", "sub", `${meta.tenant} · ${{ 0: "all historik", 30: "senaste 30 dagarna", 1: "i dag" }[period]} · rapport ${stamp(Date.now())}${who ? " av " + who : ""}`));
+  const pick = el("select", "no-print");
+  pick.setAttribute("aria-label", "Period"); pick.style.minWidth = "0";
+  [["0", "All historik"], ["30", "Senaste 30 dagarna"], ["1", "I dag"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; pick.append(o); });
+  pick.value = period;
+  pick.onchange = () => { period = pick.value; out.textContent = ""; renderHistory(out, h); };
+  head.append(title, pick, button("primary no-print", "Skriv ut eller spara som PDF", () => print()));
+  out.append(head);
+  if (h.damaged) out.append(el("div", "alert warn", h.damaged === 1 ? "En rad i historiken gick inte att läsa och visas inte." : `${h.damaged} rader i historiken gick inte att läsa och visas inte.`));
+
+  const count = (...k) => list.filter(e => k.includes(e.kind)).length;
+  const tiles = el("div", "tiles");
+  [[count("removed", "lost"), "borttagningar"], [rv.accepted.length, "godkända nu"], [rv.items.length, "kvar att gå igenom"]].forEach(([n, t]) => {
+    const d = el("div", "tile"); d.append(el("b", "", String(n)), el("span", "", t)); tiles.append(d);
+  });
+  out.append(tiles);
+
+  const card = el("div", "card");
+  card.append(el("h3", "", "Vad som har hänt"));
+  if (!list.length) card.append(el("p", "", "Inget än. Här antecknas det du godkänner och det whyaccess ser är borttaget."));
+  else {
+    const t = el("table", "log"), th = el("thead"), tb = el("tbody"), tr = el("tr");
+    ["När", "Vad", "Åtkomst", "Bekräftat av"].forEach(x => tr.append(el("th", "", x)));
+    th.append(tr);
+    list.forEach(e => {
+      const r = el("tr"), k = el("td"), what = el("td"), [name, cls] = KINDS[e.kind] || [e.kind, ""];
+      k.append(pill(name, cls));
+      what.append(el("div", "", e.kind === "lost" ? `${e.people.join(", ")} kommer inte längre in. ${e.title}` : e.title));
+      if (e.kind === "changed") what.append(el("small", "", "Finns kvar men är ändrad och behöver ingen titt."));
+      if (e.note) what.append(el("small", "", "Anledning: " + e.note));
+      if (e.where) what.append(el("small", "", "Finns i " + e.where));
+      r.append(el("td", "", stamp(e.at)), k, what, el("td", "by", e.by || "okänt"));
+      tb.append(r);
+    });
+    t.append(th, tb);
+    card.append(t);
+  }
+  out.append(card);
+
+  const lines = (title, xs, none) => {
+    const c = el("div", "card"), ul = el("ul", "reasons");
+    c.append(el("h3", "", title));
+    xs.forEach(x => ul.append(el("li", "", x)));
+    c.append(xs.length ? ul : el("p", "", none));
+    out.append(c);
+  };
+  lines(`Kvar att gå igenom (läst ${meta.snapshot})`, rv.items.map(x => x.title + (x.where ? " (" + x.where + ")" : "")), "Inget.");
+  if (rv.missing.length) lines("Inte kontrollerat", rv.missing);
+  out.append(el("p", "foot", "Tiden är när whyaccess bekräftade ändringen. Vem som gjorde den hos Microsoft syns inte här, utan i Microsofts granskningslogg. En ändring som aldrig kontrolleras i whyaccess kommer inte med."));
 }
 
 // En punkt: vad det är, varför den är med, vilka det gäller och vad man vill göra.
@@ -1192,7 +1283,7 @@ async function onState(st) {
   const before = app;
   app = st;
   if (st.phase !== (before && before.phase)) localError = "";
-  if (st.phase === "start" || st.phase === "login") { gone = []; choice = {}; notes = {}; verdicts = {}; history.replaceState({ n: 0 }, "", location.pathname); }
+  if (st.phase === "start" || st.phase === "login") { gone = []; choice = {}; notes = {}; verdicts = {}; history.replaceState({ n: 0 }, ""); }
   document.getElementById("ask").hidden = !st.signedIn;
   document.getElementById("reset").textContent = st.signedIn ? "Byt konto" : "Börja om";
   document.getElementById("choose").hidden = document.getElementById("refresh").hidden = !st.signedIn;
@@ -1226,7 +1317,7 @@ function startApp() {
   const menu = document.getElementById("menu");
   document.addEventListener("click", e => { if (!menu.contains(e.target) || e.target.closest("button")) menu.open = false; });
   document.addEventListener("keydown", e => { if (e.key === "Escape") menu.open = false; });
-  document.getElementById("refresh").onclick = () => attempt("refresh");
+  document.getElementById("refresh").onclick = () => attempt("refresh", { resource: view === "files" && selected || "" });
   document.getElementById("choose").onclick = () => attempt("choose");
   document.getElementById("save").onclick = () => {
     if (confirm("Filen innehåller namn på riktiga personer och vad de kommer åt. Den sparas bland dina hämtade filer. Dela den inte i onödan.")) location.href = "/api/save";
@@ -1265,9 +1356,15 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--head", do
   document.getElementById("clear").onclick = () => { go({ v: "files", r: selected }); box.focus(); };
   document.getElementById("filter").oninput = buildTree;
   // Flikarna minns var man var.
-  let lastFiles = { v: "files" }, lastItem = {};
-  document.getElementById("tab-review").onclick = () => { if (view === "files") { lastFiles = { v: "files", r: selected, u: personId }; go(lastItem); } };
-  document.getElementById("tab-files").onclick = () => { if (view === "review") { lastItem = { k: current }; go(lastFiles); } };
+  const last = { review: {}, files: { v: "files" }, history: { v: "history" } };
+  Object.keys(last).forEach(v => {
+    document.getElementById("tab-" + v).onclick = () => {
+      if (view === v) return;
+      if (view === "files") last.files = { v: "files", r: selected, u: personId };
+      if (view === "review") last.review = { k: current };
+      go(last[v]);
+    };
+  });
   addEventListener("popstate", () => { if (!app || app.phase === "ready") route_(); });
   const form = document.getElementById("ask"), input = document.getElementById("link");
   const open = () => openLink(input, document.getElementById("go"), document.getElementById("status"));

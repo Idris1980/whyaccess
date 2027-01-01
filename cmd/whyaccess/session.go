@@ -15,6 +15,7 @@ import (
 
 	"github.com/Idris1980/whyaccess/internal/collect"
 	"github.com/Idris1980/whyaccess/internal/engine"
+	"github.com/Idris1980/whyaccess/internal/history"
 	"github.com/Idris1980/whyaccess/internal/snapshot"
 	"github.com/Idris1980/whyaccess/internal/sv"
 	"github.com/Idris1980/whyaccess/testdata"
@@ -127,6 +128,7 @@ type session struct {
 	azure  bool               // och om rollerna i Azure är det
 	demo   bool               // det påhittade företaget
 	made   []engine.Decision  // besluten för det som visas
+	logged []history.Entry    // och historiken; båda bara för det påhittade företaget
 	store  string             // filen med besluten
 	job    int
 	cancel context.CancelFunc
@@ -223,13 +225,19 @@ func (s *session) Do(action string, body []byte) error {
 		}
 		return s.read(in.Sites, in.Azure)
 	case "refresh":
-		return s.refresh("")
+		var in struct{ Resource string }
+		if len(body) > 0 {
+			if err := json.Unmarshal(body, &in); err != nil {
+				return err
+			}
+		}
+		return s.refresh("", in.Resource)
 	case "check":
 		var in struct{ Key string }
 		if err := json.Unmarshal(body, &in); err != nil {
 			return err
 		}
-		return s.refresh(in.Key)
+		return s.refresh(in.Key, "")
 	case "open":
 		var in struct {
 			Key, Resource string
@@ -336,7 +344,7 @@ func (s *session) loadFile(data []byte, demo bool) error {
 	s.set(func() {
 		s.src, s.people, s.list = nil, nil, nil
 		s.st.SignedIn, s.st.Name, s.st.UPN = false, "", ""
-		s.made, s.demo = nil, demo
+		s.made, s.logged, s.demo = nil, nil, demo
 		s.show(snap)
 	})
 	return nil
@@ -504,14 +512,14 @@ func (s *session) read(sites []string, azure bool) error {
 			return fmt.Errorf("okänd webbplats %q", x)
 		}
 	}
-	s.collect("working", sites, azure, nil)
+	s.collect("working", sites, azure, "", nil)
 	return nil
 }
 
 // refresh läser om samma webbplatser medan det gamla visas. Med key svarar den
 // också på om just den åtkomsten är borta. Allt läses om, inte bara en
 // webbplats: en ändring i en grupp kan ha stängt något helt annat.
-func (s *session) refresh(key string) error {
+func (s *session) refresh(key, place string) error {
 	s.mu.Lock()
 	ready := s.src != nil && s.list != nil && s.snap != nil && s.st.Phase == "ready"
 	busy, old, sites, azure := s.st.Busy, s.snap, s.picked, s.azure
@@ -523,24 +531,25 @@ func (s *session) refresh(key string) error {
 		return errors.New("läser redan om")
 	}
 	if key == "" {
-		s.collect("ready", sites, azure, nil)
+		s.collect("ready", sites, azure, place, nil)
 		return nil
 	}
 	f := engine.Find(old, key)
 	if f == nil {
 		return errors.New("åtkomsten finns inte längre i listan")
 	}
-	s.collect("ready", sites, azure, func(now *snapshot.Snapshot) *checked {
+	s.collect("ready", sites, azure, "", func(now *snapshot.Snapshot) *checked {
 		return &checked{Key: key, Title: sv.ReviewTitle(old, f), Result: engine.Check(old, now, f)}
 	})
 	return nil
 }
 
 // collect läser webbplatserna i bakgrunden och visar dem. check, om den finns,
-// jämför det nya med det gamla.
-func (s *session) collect(phase string, sites []string, azure bool, check func(*snapshot.Snapshot) *checked) {
+// jämför det nya med det gamla. Det som har försvunnit skrivs i historiken;
+// place är resursen som visas, se changes.
+func (s *session) collect(phase string, sites []string, azure bool, place string, check func(*snapshot.Snapshot) *checked) {
 	s.mu.Lock()
-	src, people, list, fresh := s.src, s.people, s.list, s.fresh && phase != "ready"
+	src, people, list, fresh, old := s.src, s.people, s.list, s.fresh && phase != "ready", s.snap
 	s.mu.Unlock()
 	s.run(phase, "Läser användare och grupper", func(ctx context.Context, step func(func())) (func(), error) {
 		var err error
@@ -589,6 +598,10 @@ func (s *session) collect(phase string, sites []string, azure bool, check func(*
 		if check != nil {
 			answer = check(next)
 		}
+		var events []history.Entry
+		if old != nil {
+			events = changes(old, next, place)
+		}
 		return func() {
 			s.people, s.list, s.fresh = people, list, false
 			s.picked, s.azure = sites, azure
@@ -598,6 +611,10 @@ func (s *session) collect(phase string, sites []string, azure bool, check func(*
 			if answer != nil {
 				answer.Loaded = s.st.Loaded
 				s.st.Check = answer
+			}
+			if err := s.log(next.Tenant, events...); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				s.st.Error = "Historiken gick inte att spara: " + err.Error()
 			}
 		}, nil
 	})

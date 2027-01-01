@@ -50,7 +50,7 @@ func runApp(args []string, bare bool) int {
 	_, p, _ := net.SplitHostPort(ln.Addr().String())
 	s := newSession(c, *device, *azure, "http://localhost:"+p)
 	srv := &http.Server{
-		Handler:           web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions}, web.AllowedHosts(ln.Addr()), token),
+		Handler:           web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions, History: s.history}, web.AllowedHosts(ln.Addr()), token),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	url := "http://" + ln.Addr().String() + "/?t=" + token

@@ -355,7 +355,7 @@ func TestServeFake(t *testing.T) {
 		f.fixed = opened > 1
 	}
 	srv := httptest.NewUnstartedServer(nil)
-	srv.Config.Handler = web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions}, web.AllowedHosts(srv.Listener.Addr()), "")
+	srv.Config.Handler = web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions, History: s.history}, web.AllowedHosts(srv.Listener.Addr()), "")
 	srv.Start()
 	defer srv.Close()
 	fmt.Println("URL", srv.URL)

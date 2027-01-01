@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Idris1980/whyaccess/internal/engine"
+	"github.com/Idris1980/whyaccess/internal/history"
 	"github.com/Idris1980/whyaccess/internal/sv"
 )
 
@@ -119,7 +119,12 @@ func (s *session) accept(body []byte) error {
 		return errors.New("åtkomsten finns inte längre. Klicka på Uppdatera")
 	}
 	// Vad som gäller hämtas ur det inlästa, aldrig från sidan.
-	return s.change(in.Key, &engine.Decision{Key: in.Key, Facets: f.Facets(), Title: sv.ReviewTitle(snap, f), Note: in.Note, By: by, At: time.Now().UTC().Truncate(time.Second)})
+	d := engine.Decision{Key: in.Key, Facets: f.Facets(), Title: sv.ReviewTitle(snap, f), Note: in.Note, By: by, At: now()}
+	if err := s.change(in.Key, &d); err != nil {
+		return err
+	}
+	_, where := sv.Place(snap, f.Resource)
+	return s.note(snap.Tenant, history.Entry{At: d.At, Kind: history.Accepted, Title: d.Title, Where: where, Note: d.Note, Key: d.Key})
 }
 
 func (s *session) unaccept(body []byte) error {
@@ -127,5 +132,34 @@ func (s *session) unaccept(body []byte) error {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return err
 	}
-	return s.change(in.Key, nil)
+	var d *engine.Decision
+	for _, x := range s.decisions() {
+		if x.Key == in.Key {
+			d = &x
+		}
+	}
+	snap := s.get()
+	if d == nil || snap == nil {
+		return errors.New("godkännandet finns inte längre")
+	}
+	if err := s.change(in.Key, nil); err != nil {
+		return err
+	}
+	// Godkännandet ska synas även om det är äldre än historiken.
+	where := ""
+	if f := engine.Find(snap, in.Key); f != nil {
+		_, where = sv.Place(snap, f.Resource)
+	}
+	es := []history.Entry{{Kind: history.Undone, Title: d.Title, Where: where, Note: d.Note, Key: d.Key}}
+	return s.note(snap.Tenant, es...)
+}
+
+// note skriver i historiken efter ett beslut som redan är sparat.
+func (s *session) note(tenant string, es ...history.Entry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.log(tenant, es...); err != nil {
+		return fmt.Errorf("beslutet är sparat, men det gick inte att skriva i historiken: %w", err)
+	}
+	return nil
 }

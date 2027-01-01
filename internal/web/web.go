@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/Idris1980/whyaccess/internal/engine"
+	"github.com/Idris1980/whyaccess/internal/history"
 	"github.com/Idris1980/whyaccess/internal/snapshot"
 	"github.com/Idris1980/whyaccess/internal/sv"
 )
@@ -61,6 +62,9 @@ type Source struct {
 	App App
 	// Decisions är besluten om vad som är meningen, om de går att spara.
 	Decisions func() []engine.Decision
+	// History är loggen för organisationen som visas, om den sparas, och hur
+	// många rader som inte gick att läsa.
+	History func() ([]history.Entry, int, error)
 }
 
 // Fixed är en källa som bara visar en ögonblicksbild.
@@ -167,6 +171,21 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 			return
 		}
 		writeJSON(w, append([]string{}, sv.Fix(s, f)...))
+	})
+	mux.HandleFunc("GET /api/history", func(w http.ResponseWriter, r *http.Request) {
+		if src.History == nil {
+			http.Error(w, "ingen historik sparas här", http.StatusNotFound)
+			return
+		}
+		es, damaged, err := src.History()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if es == nil {
+			es = []history.Entry{}
+		}
+		writeJSON(w, map[string]any{"entries": es, "damaged": damaged})
 	})
 	mux.HandleFunc("GET /api/manage", func(w http.ResponseWriter, r *http.Request) {
 		s := src.Get()

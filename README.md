@@ -79,7 +79,9 @@ Svara sedan på frågan *Ska det vara så här?*
 
 **7. Kontrollera att den är borta.** whyaccess ändrar ingenting själv. När du har gjort ändringen klickar du på *Jag har gjort det, kontrollera*. Då läses allt om i bakgrunden och du får svar på samma sida. *Uppdatera* läser också om utan att du behöver lämna sidan.
 
-**8. Stäng fönstret** när du är klar. Då avslutas programmet och allt som lästs försvinner. Vill du behålla det väljer du *Mer* och *Spara genomgången* först.
+**8. Ta fram rapporten.** Under *Historik* står vad som är borttaget och godkänt, när och vem som bekräftade det. *Skriv ut eller spara som PDF* ger en rapport att skicka vidare. En borttagning antecknas först när whyaccess har läst om och sett att åtkomsten är borta, så kontrollera innan du stänger programmet.
+
+**9. Stäng fönstret** när du är klar. Då avslutas programmet och allt som lästs försvinner. Godkännanden och historik finns kvar. Vill du behålla det väljer du *Mer* och *Spara genomgången* först.
 
 **Mer, från PowerShell**
 
@@ -204,6 +206,8 @@ En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, oc
 Webbsidan kräver dessutom en hemlig nyckel som skapas varje gång programmet startar och finns i adressen det öppnar. Första besöket byter nyckeln mot en kaka i just den webbläsaren. Så kan inte heller andra som är inloggade på samma dator, till exempel på en terminalserver, öppna sidan. Startas programmet om byts nyckeln, så gamla bokmärken slutar fungera.
 
 Åtkomsterna du har svarat *Ja* på sparas i `beslut.json` i mappen `whyaccess` bland användarens egna inställningar (`%APPDATA%` i Windows). Där står vilken åtkomst det gäller, anledningen, vem som beslutade och när. Besluten finns bara på den datorn och delas inte med kollegor.
+
+Historiken sparas i `historik.jsonl` i samma mapp. Där står namn på personer, platser, vem som bekräftade och när. whyaccess lägger bara till rader och ändrar aldrig gamla, men filen är en vanlig fil som den som använder datorn kan ändra. Den är alltså en arbetslogg och ersätter inte Microsofts granskningslogg. Vill du ta bort historiken raderar du filen.
 
 Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicyn: [idrisaltun.com/whyaccess/integritet](https://idrisaltun.com/whyaccess/integritet/) ([in English](https://idrisaltun.com/whyaccess/privacy/)).
 
