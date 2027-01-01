@@ -321,10 +321,21 @@ func (rv *reviewer) disabled(u *snapshot.User) (Finding, bool) {
 		role      snapshot.Role
 		sensitive []string
 	}
+	// Det kontot får som en av alla räknas inte: det finns inget att ta bort
+	// för just det här kontot.
+	own := map[string]bool{u.ID: true}
+	for queue := []string{u.ID}; len(queue) > 0; queue = queue[1:] {
+		for _, g := range rv.s.MemberOf(queue[0]) {
+			if !own[g] {
+				own[g] = true
+				queue = append(queue, g)
+			}
+		}
+	}
 	var places []place
 	seen := map[string]int{}
 	add := func(r *snapshot.Resource, principal string, role snapshot.Role) {
-		if snapshot.IsSpecial(principal) || !contains(rv.usersUnder(principal), u.ID) {
+		if !own[principal] {
 			return
 		}
 		if i, ok := seen[r.ID]; ok {
