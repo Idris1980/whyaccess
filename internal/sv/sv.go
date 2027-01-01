@@ -465,6 +465,9 @@ func cutText(s *snapshot.Snapshot, u *snapshot.User, c engine.Cut) string {
 	switch c.Kind {
 	case engine.CutMembership:
 		text = fmt.Sprintf("Ta ut %s ur %s", principal(s, c.Member), principal(s, c.Group))
+		if owned := ownedName(s, c.Group); owned != "" && c.Member == u.ID {
+			text = fmt.Sprintf("Ta bort %s som ägare av %s", u.Name, q(owned))
+		}
 		if c.Member == u.ID {
 			text += fmt.Sprintf(" (gäller bara %s, men %s förlorar då också allt annat som gruppen ger).", u.Name, u.Name)
 		} else {

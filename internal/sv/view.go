@@ -48,7 +48,11 @@ type ExplainView struct {
 	Diff     *Section   `json:"diff,omitempty"`
 	Paths    []PathView `json:"paths"`
 	Minimal  *Section   `json:"minimal,omitempty"`
-	Notes    []string   `json:"notes"`
+	// Why är orsaken i en mening, och Remedy det enklaste sättet att ta bort
+	// åtkomsten.
+	Why    string   `json:"why,omitempty"`
+	Remedy *Section `json:"remedy,omitempty"`
+	Notes  []string `json:"notes"`
 }
 
 // WhoRow är en person i listan över alla som kommer åt en resurs.
@@ -59,6 +63,8 @@ type WhoRow struct {
 	Ways   int      `json:"ways"`
 	Steps  []Step   `json:"steps"` // kortaste vägen
 	Flags  []string `json:"flags"`
+	// Disabled är ett avstängt konto. Det visas men räknas inte.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 type WhoView struct {
@@ -235,10 +241,23 @@ func BuildExplain(s *snapshot.Snapshot, r *engine.Result) ExplainView {
 			Cuts:  cutLines(s, u, engine.PlanCuts(s, u, []engine.Path{p}), 0),
 		})
 	}
+	v.Why = whyLine(s, r)
+	v.Remedy = remedy(s, r)
 	if intro, items := minimalLines(s, u, len(firm), plan); intro != "" {
 		v.Minimal = &Section{Heading: intro, Lines: items}
 	}
 	return v
+}
+
+// active räknar raderna utom avstängda konton.
+func active(rows []WhoRow) int {
+	n := 0
+	for _, r := range rows {
+		if !r.Disabled {
+			n++
+		}
+	}
+	return n
 }
 
 // BuildWho bygger listan över alla som kommer åt en resurs.
@@ -254,7 +273,7 @@ func BuildWho(s *snapshot.Snapshot, t *snapshot.Resource, all []engine.Access) W
 	}
 	for _, a := range all {
 		firm, cond := a.Result.Firm(), a.Result.Conditional()
-		row := WhoRow{UserID: a.User.ID, Name: a.User.Name}
+		row := WhoRow{UserID: a.User.ID, Name: a.User.Name, Disabled: a.User.Disabled}
 		if a.User.Disabled {
 			row.Flags = append(row.Flags, "avstängt konto")
 		}
@@ -279,19 +298,26 @@ func BuildWho(s *snapshot.Snapshot, t *snapshot.Resource, all []engine.Access) W
 			v.ViaLink = append(v.ViaLink, row)
 		}
 	}
-	switch len(v.Firm) {
+	firm, viaLink, eligible := active(v.Firm), active(v.ViaLink), active(v.Eligible)
+	switch firm {
 	case 0:
 		v.Summary = append(v.Summary, "Ingen har fast åtkomst.")
 	case 1:
 		v.Summary = append(v.Summary, "1 person har fast åtkomst.")
 	default:
-		v.Summary = append(v.Summary, fmt.Sprintf("%d personer har fast åtkomst.", len(v.Firm)))
+		v.Summary = append(v.Summary, fmt.Sprintf("%d personer har fast åtkomst.", firm))
 	}
-	if n := len(v.ViaLink); n > 0 {
+	if n := viaLink; n > 0 {
 		v.Summary = append(v.Summary, fmt.Sprintf("%s till kan komma åt om de har fått en länk.", personer(n)))
 	}
-	if n := len(v.Eligible); n > 0 {
+	if n := eligible; n > 0 {
 		v.Summary = append(v.Summary, fmt.Sprintf("%s till kan komma åt om de slår på en roll (PIM).", personer(n)))
+	}
+	switch n := len(all) - firm - viaLink - eligible; {
+	case n == 1:
+		v.Summary = append(v.Summary, "1 avstängt konto är inte medräknat. Det kan inte logga in nu.")
+	case n > 1:
+		v.Summary = append(v.Summary, fmt.Sprintf("%d avstängda konton är inte medräknade. De kan inte logga in nu.", n))
 	}
 	if l := rootLine(t, root); l != "" {
 		v.Summary = append(v.Summary, l)
@@ -364,4 +390,61 @@ func Who(out io.Writer, s *snapshot.Snapshot, t *snapshot.Resource, all []engine
 	w.line(0, "")
 	w.line(0, "Kör explain med -user för att se alla vägar och hur de stängs för en person.")
 	return w.err
+}
+
+// ownedName är namnet på Microsoft 365-gruppen när id är gruppen av dess ägare.
+func ownedName(s *snapshot.Snapshot, id string) string {
+	if g := s.Group(strings.TrimSuffix(id, "_o")); g != nil && strings.HasSuffix(id, "_o") {
+		return g.Name
+	}
+	return ""
+}
+
+// whyLine är den viktigaste orsaken till åtkomsten, i en mening.
+func whyLine(s *snapshot.Snapshot, r *engine.Result) string {
+	u := r.User
+	firm, cond := r.Firm(), r.Conditional()
+	switch {
+	case len(firm) > 0:
+		p := firm[0]
+		switch {
+		case len(p.Chain) > 0:
+			first := p.Chain[0]
+			if owned := ownedName(s, first); owned != "" {
+				return fmt.Sprintf("%s äger %s.", u.Name, q(owned))
+			}
+			if snapshot.IsSpecial(first) {
+				return fmt.Sprintf("%s har åtkomst.", capitalize(principal(s, first)))
+			}
+			return fmt.Sprintf("%s är med i %s.", u.Name, principal(s, first))
+		case p.Link != nil:
+			return fmt.Sprintf("%s delade %s med %s.", userName(s, p.Link.CreatedBy), res(s.Resource(p.Link.Resource)), u.Name)
+		case p.RoleName != "":
+			return fmt.Sprintf("%s har rollen %s på %s.", u.Name, q(p.RoleName), place(p.GrantOn, p.InheritedFrom))
+		}
+		return fmt.Sprintf("%s har fått egen behörighet på %s.", u.Name, place(p.GrantOn, p.InheritedFrom))
+	case len(cond) > 0 && cond[0].Eligible:
+		return fmt.Sprintf("%s kan slå på rollen %s.", u.Name, q(cond[0].RoleName))
+	case len(cond) > 0:
+		return fmt.Sprintf("Det finns en länk till %s. Den som har fått länken kommer in.", res(s.Resource(cond[0].Link.Resource)))
+	}
+	return ""
+}
+
+// remedy är ett litet antal ändringar som tar bort hela åtkomsten, även den som
+// bara gäller med länk eller en roll som kan slås på.
+func remedy(s *snapshot.Snapshot, r *engine.Result) *Section {
+	paths := append(append([]engine.Path{}, r.Firm()...), r.Conditional()...)
+	if len(paths) == 0 {
+		return nil
+	}
+	var lines []string
+	for _, c := range engine.PlanCuts(s, r.User, paths).Minimal {
+		lines = append(lines, cutText(s, r.User, c))
+	}
+	heading := "Det räcker med en ändring:"
+	if len(lines) > 1 {
+		heading = fmt.Sprintf("Då behövs %d ändringar:", len(lines))
+	}
+	return &Section{Heading: heading, Lines: lines}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 
 	"github.com/Idris1980/whyaccess/internal/collect"
+	"github.com/Idris1980/whyaccess/internal/engine"
 	"github.com/Idris1980/whyaccess/internal/snapshot"
 	"github.com/Idris1980/whyaccess/internal/sv"
 	"github.com/Idris1980/whyaccess/testdata"
@@ -110,6 +111,9 @@ type session struct {
 	fresh  bool               // people är nyss läst
 	list   *collect.SiteList
 	snap   *snapshot.Snapshot // det som visas
+	demo   bool               // det påhittade företaget
+	made   []engine.Decision  // besluten för det som visas
+	store  string             // filen med besluten
 	job    int
 	cancel context.CancelFunc
 	wins   int
@@ -120,7 +124,7 @@ type session struct {
 }
 
 func newSession(c config, device, azure bool, consent string) *session {
-	s := &session{consent: consent, device: device, closed: time.Now()}
+	s := &session{store: decisionPath(), consent: consent, device: device, closed: time.Now()}
 	s.st = state{Phase: "start", Sites: []siteItem{}, Missing: []string{},
 		Tenant: c.Tenant, Client: c.Client, NeedClient: defaultClient == "", Azure: azure}
 	s.connect = func(tenant, client string) (source, error) {
@@ -227,9 +231,13 @@ func (s *session) Do(action string, body []byte) error {
 				Tenant: s.st.Tenant, Client: s.st.Client, NeedClient: s.st.NeedClient, Azure: s.st.Azure}
 		})
 	case "demo":
-		return s.loadFile(testdata.Exempelbolaget)
+		return s.loadFile(testdata.Exempelbolaget, true)
 	case "load":
-		return s.loadFile(body)
+		return s.loadFile(body, false)
+	case "accept":
+		return s.accept(body)
+	case "unaccept":
+		return s.unaccept(body)
 	case "consent":
 		u, err := s.consentURL(body)
 		if err != nil {
@@ -267,7 +275,7 @@ func clientOr(client string) string {
 	return client
 }
 
-func (s *session) loadFile(data []byte) error {
+func (s *session) loadFile(data []byte, demo bool) error {
 	snap, err := snapshot.Parse(data)
 	if err != nil {
 		return errors.New("filen är inte en genomgång som whyaccess har sparat")
@@ -276,6 +284,7 @@ func (s *session) loadFile(data []byte) error {
 	s.set(func() {
 		s.src, s.people, s.list = nil, nil, nil
 		s.st.SignedIn, s.st.Name, s.st.UPN = false, "", ""
+		s.made, s.demo = nil, demo
 		s.show(snap)
 	})
 	return nil
@@ -372,6 +381,7 @@ func (s *session) login(tenant, client string) error {
 	}
 	s.set(func() {
 		s.src, s.people, s.list, s.snap = src, nil, nil, nil
+		s.demo = false
 		s.st.Tenant, s.st.Client = tenant, client
 		s.st.Sites, s.st.Missing = []siteItem{}, []string{}
 	})

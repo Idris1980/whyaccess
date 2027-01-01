@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/Idris1980/whyaccess/internal/engine"
 	"github.com/Idris1980/whyaccess/internal/snapshot"
@@ -18,6 +19,10 @@ type ReviewItem struct {
 	Ask      string   `json:"ask"`
 	Resource string   `json:"resource"`
 	User     string   `json:"user,omitempty"` // satt när det gäller en enda person
+	Key      string   `json:"key"`
+	// Decided är beslutet om att åtkomsten är meningen, i ord. Står den på en
+	// punkt som ändå är med i listan gäller beslutet inte längre.
+	Decided string `json:"decided,omitempty"`
 }
 
 // ReviewView är listan "Titta här först".
@@ -26,6 +31,10 @@ type ReviewView struct {
 	Snapshot string       `json:"snapshot"`
 	Summary  string       `json:"summary"`
 	Items    []ReviewItem `json:"items"`
+	// Accepted är åtkomsterna som någon har sagt är meningen.
+	Accepted []ReviewItem `json:"accepted"`
+	// CanDecide är om det går att spara beslut.
+	CanDecide bool `json:"canDecide"`
 	// Missing är det som inte är kontrollerat, t.ex. webbplatser kontot inte ser.
 	Missing []string `json:"missing"`
 	Notes   []string `json:"notes"`
@@ -33,12 +42,14 @@ type ReviewView struct {
 
 var levelNames = map[string]string{"high": "först", "medium": "sedan", "low": "när du hinner"}
 
-// BuildReview bygger listan, viktigast först.
-func BuildReview(s *snapshot.Snapshot, fs []engine.Finding) ReviewView {
+// BuildReview bygger listan, viktigast först. Det som enligt besluten är
+// meningen hamnar för sig.
+func BuildReview(s *snapshot.Snapshot, fs []engine.Finding, ds []engine.Decision) ReviewView {
 	v := ReviewView{
 		Heading:  "Titta här först",
 		Snapshot: snapshotLine(s),
 		Items:    []ReviewItem{},
+		Accepted: []ReviewItem{},
 		Missing:  missingLines(s),
 		Notes: []string{
 			"Listan visar vad som är värt en fråga, inte vad som är fel. Mycket kan vara helt i sin ordning.",
@@ -47,22 +58,45 @@ func BuildReview(s *snapshot.Snapshot, fs []engine.Finding) ReviewView {
 			"Webbplatser som kontot inte ser och som saknar en Microsoft 365-grupp, t.ex. för privata kanaler, kan saknas utan att det syns här.",
 		},
 	}
-	switch len(fs) {
+	now := time.Now()
+	for i := range fs {
+		it := reviewItem(s, &fs[i])
+		d, state := engine.Judge(&fs[i], ds, now)
+		if d != nil {
+			it.Decided = decided(d)
+		}
+		switch state {
+		case engine.DecisionValid:
+			v.Accepted = append(v.Accepted, it)
+			continue
+		case engine.DecisionOutgrown:
+			it.Decided = "Den här var godkänd men har ändrats sedan dess. " + it.Decided
+		case engine.DecisionOld:
+			it.Decided = "Beslutet är mer än ett år gammalt. Gäller det fortfarande? " + it.Decided
+		}
+		v.Items = append(v.Items, it)
+	}
+	switch len(v.Items) {
 	case 0:
 		v.Summary = "Inget sticker ut i det som är inläst."
 	case 1:
 		v.Summary = "1 åtkomst är värd en titt."
 	default:
-		v.Summary = fmt.Sprintf("%d åtkomster är värda en titt, viktigast först.", len(fs))
-	}
-	for i := range fs {
-		v.Items = append(v.Items, reviewItem(s, &fs[i]))
+		v.Summary = fmt.Sprintf("%d åtkomster är värda en titt, viktigast först.", len(v.Items))
 	}
 	return v
 }
 
+// decided är "Intranätet är till för alla. (Idris Altun 2027-01-01)".
+func decided(d *engine.Decision) string {
+	return fmt.Sprintf("”%s” (%s)", d.Note, strings.TrimSpace(d.By+" "+d.At.Local().Format(dateFmt)))
+}
+
+// ReviewTitle är en åtkomst i en mening.
+func ReviewTitle(s *snapshot.Snapshot, f *engine.Finding) string { return reviewItem(s, f).Title }
+
 func reviewItem(s *snapshot.Snapshot, f *engine.Finding) ReviewItem {
-	it := ReviewItem{Level: "low", Resource: f.Resource.ID, Where: where(s, f.Resource)}
+	it := ReviewItem{Key: f.Key(), Level: "low", Resource: f.Resource.ID, Where: where(s, f.Resource)}
 	switch {
 	case f.Score >= engine.HighScore:
 		it.Level = "high"
@@ -250,7 +284,7 @@ func namesUpTo(names []string, max int) string {
 
 // Review skriver listan som text. top är hur många som visas; 0 är alla.
 func Review(out io.Writer, s *snapshot.Snapshot, fs []engine.Finding, top int) error {
-	v := BuildReview(s, fs)
+	v := BuildReview(s, fs, nil)
 	w := &writer{w: out}
 	w.line(0, "%s", v.Heading)
 	w.line(0, "(%s)", v.Snapshot)

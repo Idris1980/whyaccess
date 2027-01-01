@@ -54,6 +54,9 @@ type Finding struct {
 	Since *time.Time
 	// More är fler ställen på samma webbplats där samma sak gäller.
 	More []*snapshot.Resource
+
+	// places är allt ett avstängt konto kommer åt, och som vad.
+	places map[string]snapshot.Role
 }
 
 // Has säger om anledningen finns med.
@@ -348,6 +351,10 @@ func (rv *reviewer) disabled(u *snapshot.User) (Finding, bool) {
 	f.Resource, f.Sensitive = places[0].r, places[0].sensitive
 	if len(f.Sensitive) > 0 {
 		f.add(ReasonSensitive)
+	}
+	f.places = map[string]snapshot.Role{}
+	for _, p := range places {
+		f.places[p.r.ID] = p.role
 	}
 	for _, p := range places[1:] {
 		f.More = append(f.More, p.r)

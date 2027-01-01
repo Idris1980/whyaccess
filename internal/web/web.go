@@ -59,6 +59,8 @@ type Source struct {
 	// App, om den finns, är programmet med inloggning och inläsning. Get kan då
 	// ge nil innan något är inläst.
 	App App
+	// Decisions är besluten om vad som är meningen, om de går att spara.
+	Decisions func() []engine.Decision
 }
 
 // Fixed är en källa som bara visar en ögonblicksbild.
@@ -149,7 +151,13 @@ func Handler(src Source, allowedHosts []string, token string) http.Handler {
 			http.Error(w, "inget är inläst", http.StatusNotFound)
 			return
 		}
-		writeJSON(w, sv.BuildReview(s, engine.Review(s)))
+		var ds []engine.Decision
+		if src.Decisions != nil {
+			ds = src.Decisions()
+		}
+		v := sv.BuildReview(s, engine.Review(s), ds)
+		v.CanDecide = src.Decisions != nil
+		writeJSON(w, v)
 	})
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) {
 		if src.Open == nil {

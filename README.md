@@ -69,7 +69,9 @@ Ingen installation och ingen egen appregistrering behövs.
 
 **5. Välj vad som ska läsas.** Programmet visar webbplatserna kontot ser. Det visar också vilka grupper som har en webbplats kontot inte kommer åt. Undrar du bara över en fil klistrar du in länken till den i stället.
 
-**6. Titta på listan.** *Titta här först* visar åtkomsterna som är värda en fråga och vad som inte är kontrollerat. Klicka på en punkt för att se alla som kommer åt. Klicka på ett namn för att se alla vägar för just den personen och vad som stänger varje väg.
+**6. Titta på listan.** *Titta här först* visar åtkomsterna som är värda en fråga och vad som inte är kontrollerat. Klicka på en punkt för att se alla som kommer åt. Klicka på ett namn för att se varför just den personen kommer in och vad som tar bort åtkomsten.
+
+Är en åtkomst som den ska klickar du på *Det är meningen* och skriver varför. Då flyttas den till en egen lista längst ner. Den kommer tillbaka om åtkomsten blir större, till exempel om läsa blir redigera eller om en gäst tillkommer. Annars kommer frågan tillbaka efter ett år.
 
 **7. Gör ändringen där den ska göras.** whyaccess ändrar ingenting själv, men säger var ändringen görs: i Entra, i SharePoint eller i lokala AD. Klicka sedan på *Läs in igen* för att se att vägen är borta.
 
@@ -196,6 +198,8 @@ En logg som inte går att läsa (fel roll, saknad licens) skrivs ut och hoppas �
 En ögonblicksbild innehåller namn och e-postadresser för riktiga personer, och med `-audit` även vem som gjorde vad och när. Den sparas bara lokalt, `.gitignore` stoppar `snapshot*.json`, och webbsidan nås bara från den egna datorn.
 
 Webbsidan kräver dessutom en hemlig nyckel som skapas varje gång programmet startar och finns i adressen det öppnar. Första besöket byter nyckeln mot en kaka i just den webbläsaren. Så kan inte heller andra som är inloggade på samma dator, till exempel på en terminalserver, öppna sidan. Startas programmet om byts nyckeln, så gamla bokmärken slutar fungera.
+
+Besluten från *Det är meningen* sparas i `beslut.json` i mappen `whyaccess` bland användarens egna inställningar (`%APPDATA%` i Windows). Där står vilken åtkomst det gäller, anledningen, vem som beslutade och när. Besluten finns bara på den datorn och delas inte med kollegor.
 
 Programmet skickar ingenting till mig eller någon annan. Hela integritetspolicyn: [idrisaltun.com/whyaccess/integritet](https://idrisaltun.com/whyaccess/integritet/) ([in English](https://idrisaltun.com/whyaccess/privacy/)).
 

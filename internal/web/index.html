@@ -32,8 +32,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
-body { margin: 0; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+body { min-height: 100vh; margin: 0; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
 svg { flex: none; }
 
 /* Överst */
@@ -51,8 +50,8 @@ header .meta { color: var(--muted); font-size: 13px; }
 select { padding: 7px 32px 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; min-width: 280px; }
 
 /* Vänster: trädet */
-.layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 53px); }
-aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; position: sticky; top: 53px; height: calc(100vh - 53px); }
+.layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - var(--head, 59px)); }
+aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; position: sticky; top: var(--head, 59px); height: calc(100vh - var(--head, 59px)); }
 .search { padding: 12px 12px 6px; position: relative; }
 .search svg { position: absolute; left: 22px; top: 22px; color: var(--faint); }
 .search input { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; }
@@ -208,6 +207,25 @@ body.front .wrap { max-width: 640px; margin: 4vh auto 0; }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .tools .navbtn { font-weight: 500; }
 .navbtn.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* Beslut och hopfällt */
+.acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.decide { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.decide input { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; }
+.decide .primary { padding: 8px 16px; border-radius: 8px; font-size: 14px; }
+.decided { color: var(--warn); font-size: 14px; margin-top: 8px; }
+.accepted li { padding: 10px 0; border-bottom: 1px solid var(--line-2); display: flex; gap: 12px; align-items: center; }
+.accepted li:last-child { border-bottom: 0; }
+.accepted ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.accepted li div { flex: 1; min-width: 0; }
+.accepted small { display: block; color: var(--muted); }
+.fold > summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.more > summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 600; margin-top: 6px; }
+.verdict .vwhy { font-size: 16px; color: var(--text); margin: 2px 0 6px; }
+.way { padding: 14px 0; border-bottom: 1px solid var(--line-2); }
+.way:first-of-type { padding-top: 0; }
+.way:last-child { border-bottom: 0; padding-bottom: 0; }
+.way .chain { margin-top: 8px; }
 
 /* Klistra in en länk */
 .ask { display: flex; gap: 10px; margin-bottom: 8px; }
@@ -409,6 +427,8 @@ function cutList(items) {
     const tags = [];
     t = t.replace(/ \(påverkar (\d+) person(?:er)?\)/, (_, n) => { tags.push([n === "1" ? "påverkar 1 person" : `påverkar ${n} personer`, ""]); return ""; });
     t = t.replace(/\s*Stänger även (väg[^.]*)\./, (_, v) => { tags.push(["stänger även " + v, "add"]); return ""; });
+    t = t.replace(/ \(gäller bara (.+?), men \1 förlorar då också allt annat som gruppen ger\)/, () => { tags.push(["tar också bort allt annat som gruppen ger", "chg"]); return ""; });
+    t = t.replace(/ \(gäller bara [^)]*\)/, "");
     const txt = el("div", "txt", t);
     if (tags.length) {
       const m = el("div", "meta");
@@ -509,33 +529,47 @@ function verdictCard(kind, title, lines, extra) {
 function renderExplain(out, v) {
   out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot));
   let kind = "no", title = "Kommer inte åt";
-  if (v.firm > 0) { kind = "yes"; title = "Kommer åt – " + v.best; }
-  else if (v.cond > 0) { kind = "cond"; title = "Kommer bara åt på villkor – " + v.best; }
-  out.append(verdictCard(kind, title, v.summary || []));
-  if (v.diff) out.append(diffCard(v.diff));
-  (v.paths || []).forEach(p => {
-    const card = el("div", "card" + (p.firm ? "" : " cond"));
-    const m = p.title.match(/^(.*?) – (.*)$/);
-    const h = el("h3", "", m ? m[1] : p.title);
-    if (m) h.append(pill(m[2], p.firm ? roleClass(m[2]) : "cond"));
-    card.append(h, chain(p.steps), story(p.lines));
-    if (p.cuts && p.cuts.length) {
-      card.append(el("div", "section-title", "Så stänger du den här vägen"), cutList(p.cuts));
-    }
-    out.append(card);
-  });
-  if (v.minimal) {
+  if (v.firm > 0) { kind = "yes"; title = "Kommer åt: " + v.best; }
+  else if (v.cond > 0) { kind = "cond"; title = "Kommer bara åt på villkor: " + v.best; }
+  // Svaret och orsaken först.
+  const verdict = verdictCard(kind, title, v.notes || []);
+  if (v.why) verdict.querySelector(".vtitle").after(el("p", "vwhy", v.why));
+  out.append(verdict);
+  // Sedan vad man gör om det är fel.
+  if (v.remedy) {
     const card = el("div", "card");
-    card.append(el("h3", "", "Stänga all fast åtkomst"), el("p", "", v.minimal.heading), cutList(v.minimal.lines));
+    card.append(el("h3", "", "Ska åtkomsten bort?"), el("p", "", v.remedy.heading), cutList(v.remedy.lines),
+      el("div", "foot", "whyaccess ändrar ingenting själv. Läs in igen efteråt för att se att åtkomsten är borta."));
     out.append(card);
   }
-  if (v.notes && v.notes.length) {
-    const card = el("div", "card");
-    const ul = el("ul", "notes");
-    v.notes.forEach(n => ul.append(el("li", "", n)));
-    card.append(el("h3", "", "Att tänka på"), ul);
+  // Vägarna i korthet; resten fälls ut.
+  const ways = (title, paths) => {
+    if (!paths.length) return;
+    const card = el("div", "card" + (paths[0].firm ? "" : " cond"));
+    card.append(el("h3", "", title));
+    paths.forEach(p => {
+      const w = el("div", "way"), m = p.title.match(/^(.*?) – (.*)$/);
+      const h = el("b", "", (m ? m[1] : p.title) + " ");
+      if (m) h.append(pill(m[2], p.firm ? roleClass(m[2]) : "cond"));
+      const more = el("details", "more");
+      more.append(el("summary", "", "Förklaring och andra sätt att stänga"), story(p.lines));
+      if (p.cuts && p.cuts.length) more.append(el("div", "section-title", "Något av detta stänger vägen"), cutList(p.cuts));
+      w.append(h, chain(p.steps), more);
+      card.append(w);
+    });
     out.append(card);
-  }
+  };
+  const paths = v.paths || [];
+  const firm = paths.filter(p => p.firm);
+  ways(firm.length === 1 ? "En väg in" : `${firm.length} vägar in`, firm);
+  ways("Bara på villkor", paths.filter(p => !p.firm));
+  const fold = el("details", "card fold");
+  fold.append(el("summary", "", "Fler uppgifter"));
+  const ul = el("ul", "notes");
+  (v.summary || []).forEach(l => ul.append(el("li", "", l)));
+  fold.append(ul);
+  if (v.diff) fold.append(diffCard(v.diff));
+  out.append(fold);
 }
 
 // Listan över åtkomster som är värda en titt. Klick visar hela förklaringen.
@@ -560,6 +594,11 @@ function renderReview(out, v, top) {
     const ul = el("ul");
     it.reasons.forEach(r => ul.append(el("li", "", r)));
     body.append(ul, el("div", "ask-who", it.ask));
+    if (it.decided) body.append(el("div", "decided", it.decided));
+    const acts = el("div", "acts");
+    acts.append(button("navbtn", "Visa varför", b.onclick));
+    if (v.canDecide) acts.append(button("navbtn", "Det är meningen", () => decideForm(acts, it)));
+    body.append(acts);
     card.append(body);
     out.append(card);
   });
@@ -568,16 +607,53 @@ function renderReview(out, v, top) {
     b.onclick = () => { out.textContent = ""; renderReview(out, v, v.items.length); };
     out.append(b);
   }
-  const card = el("div", "card");
+  if (v.accepted.length) {
+    const d = el("details", "card fold accepted"), ul = el("ul");
+    d.append(el("summary", "", `Det är meningen (${v.accepted.length})`));
+    v.accepted.forEach(it => {
+      const li = el("li"), txt = el("div"), b = el("button", "linkbtn", it.title);
+      b.onclick = () => { selected = it.resource; setPerson(it.user || ""); buildTree(); show_(); scrollTo(0, 0); };
+      txt.append(b, el("small", "", [it.where, it.decided].filter(Boolean).join(" · ")));
+      li.append(txt, button("navbtn", "Ångra", () => decide("unaccept", { key: it.key }).catch(e => alert(e.message))));
+      ul.append(li);
+    });
+    d.append(ul, el("div", "foot", "De kommer tillbaka i listan om åtkomsten blir större, annars efter ett år."));
+    out.append(d);
+  }
+  const card = el("details", "card fold");
   const ul = el("ul", "notes");
   v.notes.forEach(n => ul.append(el("li", "", n)));
-  card.append(el("h3", "", "Att tänka på"), ul);
+  card.append(el("summary", "", "Att tänka på"), ul);
   out.append(card);
+}
+
+// Beslutet kräver en anledning, så att nästa person förstår.
+async function decide(action, body) {
+  const y = scrollY;
+  await act(action, body);
+  await show_();
+  scrollTo(0, y);
+}
+function decideForm(acts, it) {
+  const f = el("form", "decide"), i = el("input"), ok = el("button", "primary", "Spara"), err = el("div", "status err");
+  i.placeholder = "Varför ska det vara så? Till exempel: alla behöver kunna lägga in rutiner";
+  i.setAttribute("aria-label", "Varför ska det vara så?");
+  i.required = true; i.maxLength = 300; ok.type = "submit"; err.hidden = true;
+  f.append(i, ok, button("navbtn", "Avbryt", () => { f.replaceWith(acts); err.remove(); }));
+  f.onsubmit = async e => {
+    e.preventDefault();
+    ok.disabled = true;
+    try { await decide("accept", { key: it.key, note: i.value }); }
+    catch (x) { err.hidden = false; err.textContent = x.message; ok.disabled = false; }
+  };
+  acts.replaceWith(f); f.after(err); i.focus();
 }
 
 function renderWho(out, v) {
   out.append(el("h2", "", v.heading), el("div", "sub", v.snapshot));
-  const n = v.firm.length, l = v.viaLink.length, e = (v.eligible || []).length;
+  // Avstängda konton visas i tabellerna men räknas inte.
+  const active = rows => (rows || []).filter(r => !r.disabled).length;
+  const n = active(v.firm), l = active(v.viaLink), e = active(v.eligible);
   const tiles = el("div", "tiles");
   [[n, "fast åtkomst"], [l, "bara med länk"], [e, "kan slå på (PIM)"]].forEach(([x, t], i) => {
     if (i > 0 && !x) return;
@@ -591,7 +667,6 @@ function renderWho(out, v) {
   const title = n ? fixed + (l ? `. ${l} till kan komma in med länk` : e ? `. ${e} till kan slå på åtkomst` : "") : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
   // Rutorna med antal behövs bara när det finns mer än fast åtkomst.
   out.append(verdictCard(kind, title, (v.summary || []).filter(s => !/^(\d+ person|Ingen har fast|.* till kan komma åt)/.test(s)), l || e ? tiles : null));
-  if (v.diff) out.append(diffCard(v.diff));
   const table = (rows, title) => {
     if (!rows.length) return;
     const card = el("div", "card");
@@ -631,6 +706,7 @@ function renderWho(out, v) {
   table(v.firm, "Fast åtkomst");
   table(v.viaLink, "Bara med länk (om de har fått den)");
   table(v.eligible || [], "Kan slå på en roll (PIM)");
+  if (v.diff) out.append(diffCard(v.diff));
 }
 
 // En inklistrad länk: läs webbplatsen (första gången) och visa resursen.
@@ -882,6 +958,8 @@ function startApp() {
     document.body.append(el("p", "empty", "whyaccess är avslutat. Stäng fönstret och starta programmet igen."));
   };
 }
+
+new ResizeObserver(() => document.documentElement.style.setProperty("--head", document.querySelector("header").offsetHeight + "px")).observe(document.querySelector("header"));
 
 (async () => {
   await refresh(false);

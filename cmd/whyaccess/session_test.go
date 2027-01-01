@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,7 @@ func newFakeSession(t *testing.T, f *fake) *session {
 	defaultClient = "app"
 	t.Cleanup(func() { defaultClient = old })
 	s := newSession(config{}, false, false, "http://localhost:1")
+	s.store = filepath.Join(dir, "beslut.json")
 	s.connect = func(string, string) (source, error) { return f, nil }
 	return s
 }
@@ -278,7 +280,7 @@ func TestServeFake(t *testing.T) {
 	}
 	s := newFakeSession(t, &fake{wait: 400 * time.Millisecond})
 	srv := httptest.NewUnstartedServer(nil)
-	srv.Config.Handler = web.Handler(web.Source{Get: s.get, Open: s.open, App: s}, web.AllowedHosts(srv.Listener.Addr()), "")
+	srv.Config.Handler = web.Handler(web.Source{Get: s.get, Open: s.open, App: s, Decisions: s.decisions}, web.AllowedHosts(srv.Listener.Addr()), "")
 	srv.Start()
 	defer srv.Close()
 	fmt.Println("URL", srv.URL)
