@@ -11,9 +11,9 @@ Förklarar i vanlig svenska **varför en person kommer åt en fil, mapp eller we
 > • Ta ut gruppen ”Lager” ur gruppen ”Alla anställda” (påverkar 2 personer). Stänger även väg 2.
 > • …
 
-![whyaccess visar vägen från Erik Lund till filen Budget.docx: grupperna, vem som lade dit honom och när, och vad som stänger vägen](docs/whyaccess.webp)
+![whyaccess visar åtkomster att gå igenom till vänster. Till höger står att vem som helst med länken kan läsa Prislista 2027.pdf, varför den är med och hur länken tas bort](docs/whyaccess.webp)
 
-*Bilden är från en riktig testmiljö; namnet på tenanten och domänen är maskerade.*
+*Bilden visar det påhittade företaget som följer med programmet. Välj Prova med ett påhittat företag för att klicka runt själv.*
 
 **Status:** under utveckling. Provat mot en riktig miljö: Entra, SharePoint med delningslänkar, synk från lokala AD, granskningsloggar i Entra och Purview, och roller och PIM i en Azure-prenumeration. Hanteringsgrupper är hittills bara provade mot testdata.
 

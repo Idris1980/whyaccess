@@ -77,6 +77,8 @@ type WhoView struct {
 	Firm     []WhoRow `json:"firm"`
 	ViaLink  []WhoRow `json:"viaLink"`
 	Eligible []WhoRow `json:"eligible"`
+	// Anyone är att en länk släpper in vem som helst, även utanför organisationen.
+	Anyone bool `json:"anyone,omitempty"`
 }
 
 func snapshotLine(s *snapshot.Snapshot) string {
@@ -279,6 +281,9 @@ func BuildWho(s *snapshot.Snapshot, t *snapshot.Resource, all []engine.Access) W
 	}
 	for _, a := range all {
 		firm, cond := a.Result.Firm(), a.Result.Conditional()
+		for _, p := range cond {
+			v.Anyone = v.Anyone || p.NeedsLink && p.Link.Scope == snapshot.ScopeAnyone
+		}
 		row := WhoRow{UserID: a.User.ID, Name: a.User.Name, Disabled: a.User.Disabled}
 		if a.User.Disabled {
 			row.Flags = append(row.Flags, "avstängt konto")
@@ -315,6 +320,9 @@ func BuildWho(s *snapshot.Snapshot, t *snapshot.Resource, all []engine.Access) W
 	}
 	if n := viaLink; n > 0 {
 		v.Summary = append(v.Summary, fmt.Sprintf("%s till kan komma åt om de har fått en länk.", personer(n)))
+	}
+	if v.Anyone {
+		v.Summary = append(v.Summary, "En länk fungerar för vem som helst som har den, även utanför organisationen.")
 	}
 	if n := eligible; n > 0 {
 		v.Summary = append(v.Summary, fmt.Sprintf("%s till kan komma åt om de slår på en roll (PIM).", personer(n)))

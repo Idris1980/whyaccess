@@ -911,7 +911,8 @@ async function drawPeople(card, it) {
     }
     const v = await getJSON("/api/who?resource=" + encodeURIComponent(it.resource));
     const rows = v.firm.concat(v.viaLink, v.eligible || []).filter(r => !r.disabled);
-    card.append(el("h3", "", !rows.length ? "Ingen kan komma in just nu" : rows.length === 1 ? "1 person kan komma in" : `${rows.length} personer kan komma in`));
+    card.append(el("h3", "", v.anyone ? "Vem som helst med länken kan komma in, även utanför organisationen" : !rows.length ? "Ingen kan komma in just nu" : rows.length === 1 ? "1 person kan komma in" : `${rows.length} personer kan komma in`));
+    if (v.anyone && rows.length) card.append(el("p", "", "I organisationen gäller det:"));
     const box = el("div", "people");
     rows.slice(0, 8).forEach(r => {
       const b = button("", "", go_(r.userId));
@@ -1002,9 +1003,9 @@ function renderWho(out, v, m) {
     tiles.append(d);
   });
   // Fler än de med fast åtkomst kan komma in: då är det inte grönt.
-  const kind = l || e ? "cond" : (n ? "yes" : "no");
+  const kind = l || e || v.anyone ? "cond" : (n ? "yes" : "no");
   const fixed = n === 1 ? "1 person kommer åt" : `${n} personer kommer åt`;
-  const title = n ? fixed + (l ? `. ${l} till kan komma in med länk` : e ? `. ${e} till kan slå på åtkomst` : "") : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
+  const title = v.anyone ? "Vem som helst med länken kan komma in" : n ? fixed + (l ? `. ${l} till kan komma in med länk` : e ? `. ${e} till kan slå på åtkomst` : "") : (l || e ? "Ingen har fast åtkomst" : "Ingen kommer åt");
   // Rutorna med antal behövs bara när det finns mer än fast åtkomst.
   out.append(verdictCard(kind, title, (v.summary || []).filter(s => !/^(\d+ person|Ingen har fast|.* till kan komma åt)/.test(s)), l || e ? tiles : null));
   const all = v.firm.length + v.viaLink.length + (v.eligible || []).length;
